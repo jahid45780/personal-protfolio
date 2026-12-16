@@ -1,5 +1,10 @@
-import fs from "node:fs";
 import { Request, Response } from "express";
+import { isServerlessRuntime } from "../../config/database.js";
+import { env } from "../../config/env.js";
+import {
+  safeUnlink,
+  validateUploadedFileSignature,
+} from "../../middlewares/upload.middleware.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { ApiResponse } from "../../utils/ApiResponse.js";
 import { catchAsync } from "../../utils/catchAsync.js";
@@ -10,15 +15,25 @@ import {
 import { recordActivity } from "../analytics/analytics.service.js";
 import { deleteUploadedMedia, getActivityLogs, getAdminOverview } from "./admin.service.js";
 
-async function finalizeUploadedAsset(
+export async function finalizeUploadedAsset(
   file: Express.Multer.File,
   resourceType: "image" | "video" | "raw"
 ) {
+  const requireRemoteMedia = isServerlessRuntime && env.isProduction;
+
+  if (requireRemoteMedia && !isCloudinaryConfigured()) {
+    safeUnlink(file.path);
+    throw new ApiError(
+      503,
+      "Persistent media uploads on serverless production require CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
+    );
+  }
+
   if (isCloudinaryConfigured() && file.path) {
     try {
       const cloud = await uploadToCloudinaryIfConfigured(file.path, resourceType);
       if (cloud) {
-        fs.unlink(file.path, () => {});
+        safeUnlink(file.path);
         return {
           url: cloud.url,
           filename: cloud.publicId || file.filename,
@@ -28,8 +43,17 @@ async function finalizeUploadedAsset(
           storage: "cloudinary" as const,
         };
       }
-    } catch {
-      // Fallback cleanly to local static uploads if Cloudinary request fails
+    } catch (err) {
+      if (requireRemoteMedia) {
+        safeUnlink(file.path);
+        throw new ApiError(
+          502,
+          err instanceof Error
+            ? `Cloud media upload failed: ${err.message}`
+            : "Cloud media upload failed"
+        );
+      }
+      // Fallback cleanly to local static uploads on stateful hosts/dev
     }
   }
 
@@ -49,7 +73,7 @@ export const overviewController = catchAsync(async (_req: Request, res: Response
 });
 
 export const activitiesController = catchAsync(async (req: Request, res: Response) => {
-  const limit = Math.min(100, Number(req.query.limit || 30));
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit || 30)));
   const result = await getActivityLogs(limit);
   res.status(200).json(new ApiResponse(200, result.items, "Activities fetched"));
 });
@@ -58,6 +82,7 @@ export const uploadMediaController = catchAsync(async (req: Request, res: Respon
   if (!req.file) {
     throw new ApiError(400, "Please select an image file to upload.");
   }
+  validateUploadedFileSignature(req.file, "image");
   const asset = await finalizeUploadedAsset(req.file, "image");
   await recordActivity("Uploaded Image", "Media", req.admin?.email, req.file.originalname);
   res.status(201).json(new ApiResponse(201, asset, "Image uploaded successfully"));
@@ -67,6 +92,16 @@ export const uploadBatchMediaController = catchAsync(async (req: Request, res: R
   const files = (req.files as Express.Multer.File[] | undefined) || [];
   if (files.length === 0) {
     throw new ApiError(400, "Please select one or more image files to upload.");
+  }
+  try {
+    for (const file of files) {
+      validateUploadedFileSignature(file, "image");
+    }
+  } catch (err) {
+    for (const file of files) {
+      safeUnlink(file.path);
+    }
+    throw err;
   }
   const uploaded = await Promise.all(files.map((file) => finalizeUploadedAsset(file, "image")));
   await recordActivity(
@@ -84,6 +119,7 @@ export const uploadVideoMediaController = catchAsync(async (req: Request, res: R
   if (!req.file) {
     throw new ApiError(400, "Please select an MP4, WebM, MOV, or OGV video file to upload.");
   }
+  validateUploadedFileSignature(req.file, "video");
   const asset = await finalizeUploadedAsset(req.file, "video");
   await recordActivity("Uploaded Video", "Media", req.admin?.email, req.file.originalname);
   res.status(201).json(new ApiResponse(201, asset, "Video uploaded successfully"));
@@ -93,6 +129,7 @@ export const uploadSubtitleController = catchAsync(async (req: Request, res: Res
   if (!req.file) {
     throw new ApiError(400, "Please select a .vtt, .srt, or .txt caption file.");
   }
+  validateUploadedFileSignature(req.file, "subtitle");
   const asset = await finalizeUploadedAsset(req.file, "raw");
   await recordActivity("Uploaded Captions", "Media", req.admin?.email, req.file.originalname);
   res.status(201).json(new ApiResponse(201, asset, "Subtitle file uploaded successfully"));

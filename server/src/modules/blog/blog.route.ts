@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { protect, requireRole } from "../../middlewares/auth.middleware.js";
+import { optionalProtect, protect, requireRole } from "../../middlewares/auth.middleware.js";
 import { validate } from "../../middlewares/validate.middleware.js";
 import {
   createBlogController,
@@ -19,10 +19,10 @@ import {
 
 const router = Router();
 
-router.get("/", listPublicBlogController);
+router.get("/", optionalProtect, listPublicBlogController);
 router.get("/admin/all", protect, requireRole("admin", "superadmin"), listAdminBlogController);
 router.post("/:slug/view", incrementBlogViewController);
-router.get("/:slug", getBlogController);
+router.get("/:slug", optionalProtect, getBlogController);
 router.post(
   "/",
   protect,

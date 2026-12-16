@@ -7,7 +7,7 @@ import { recordActivity } from "../analytics/analytics.service.js";
 import { IAdmin, SanitizedAdmin } from "./auth.interface.js";
 import { AdminModel } from "./auth.model.js";
 
-const adminRepo = new Repository<Record<string, unknown>>(AdminModel, "admins", []);
+export const adminRepo = new Repository<Record<string, unknown>>(AdminModel, "admins", []);
 
 function sanitizeAdmin(admin: Record<string, unknown>): SanitizedAdmin {
   return {
@@ -21,7 +21,7 @@ function sanitizeAdmin(admin: Record<string, unknown>): SanitizedAdmin {
   };
 }
 
-function signToken(admin: SanitizedAdmin): string {
+function signToken(admin: SanitizedAdmin, tokenVersion = 0): string {
   const options: SignOptions = {
     expiresIn: env.JWT_EXPIRES_IN as SignOptions["expiresIn"],
   };
@@ -31,10 +31,53 @@ function signToken(admin: SanitizedAdmin): string {
       email: admin.email,
       role: admin.role,
       name: admin.name,
+      tokenVersion,
     },
     env.JWT_SECRET,
     options
   );
+}
+
+export async function verifyAdminJwt(token: string): Promise<{
+  sub: string;
+  email: string;
+  role: "admin" | "superadmin";
+  name: string;
+  tokenVersion: number;
+} | null> {
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET) as {
+      sub?: string;
+      email?: string;
+      role?: "admin" | "superadmin";
+      name?: string;
+      tokenVersion?: number;
+    };
+    if (!decoded || !decoded.sub || (decoded.role !== "admin" && decoded.role !== "superadmin")) {
+      return null;
+    }
+
+    const found = await adminRepo.findById(decoded.sub);
+    if (!found || found.isActive === false) {
+      return null;
+    }
+
+    const dbVersion = Number(found.tokenVersion ?? 0);
+    const tokenVersion = Number(decoded.tokenVersion ?? 0);
+    if (tokenVersion !== dbVersion) {
+      return null;
+    }
+
+    return {
+      sub: String(found._id),
+      email: String(found.email),
+      role: (found.role as "admin" | "superadmin") || "superadmin",
+      name: String(found.name),
+      tokenVersion: dbVersion,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function getSetupStatus(): Promise<{ needsSetup: boolean; requiresSetupCode: boolean }> {
@@ -71,11 +114,12 @@ export async function setupInitialAdmin(input: {
     passwordHash,
     role: "superadmin",
     isActive: true,
+    tokenVersion: 0,
     lastLoginAt: now,
   } as Partial<IAdmin>);
 
   const admin = sanitizeAdmin(created);
-  const token = signToken(admin);
+  const token = signToken(admin, 0);
   await recordActivity("Initial Admin Setup", "Auth", admin.email, "Administrator claimed workspace");
   return { admin, token };
 }
@@ -102,7 +146,8 @@ export async function loginAdmin(input: {
   await adminRepo.updateById(String(existing._id), { lastLoginAt: now });
 
   const admin = sanitizeAdmin({ ...existing, lastLoginAt: now });
-  const token = signToken(admin);
+  const tokenVersion = Number(existing.tokenVersion ?? 0);
+  const token = signToken(admin, tokenVersion);
   await recordActivity("Admin Sign In", "Auth", admin.email, "Authenticated session started");
   return { admin, token };
 }
@@ -113,6 +158,13 @@ export async function getAdminProfile(adminId: string): Promise<SanitizedAdmin> 
     throw new ApiError(404, "Administrator account not found.");
   }
   return sanitizeAdmin(found);
+}
+
+export async function revokeAdminTokens(adminId: string): Promise<void> {
+  const found = await adminRepo.findById(adminId);
+  if (!found) return;
+  const nextVersion = Number(found.tokenVersion ?? 0) + 1;
+  await adminRepo.updateById(adminId, { tokenVersion: nextVersion });
 }
 
 export async function changeAdminPassword(
@@ -129,6 +181,10 @@ export async function changeAdminPassword(
     throw new ApiError(400, "Current password is incorrect.");
   }
   const nextHash = await bcrypt.hash(newPassword, 12);
-  await adminRepo.updateById(adminId, { passwordHash: nextHash });
-  await recordActivity("Password Updated", "Auth", String(found.email), "Admin changed password");
+  const nextVersion = Number(found.tokenVersion ?? 0) + 1;
+  await adminRepo.updateById(adminId, {
+    passwordHash: nextHash,
+    tokenVersion: nextVersion,
+  });
+  await recordActivity("Password Updated", "Auth", String(found.email), "Admin changed password and rotated session tokens");
 }

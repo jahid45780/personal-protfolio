@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { protect, requireRole } from "../../middlewares/auth.middleware.js";
+import { optionalProtect, protect, requireRole } from "../../middlewares/auth.middleware.js";
 import { validate } from "../../middlewares/validate.middleware.js";
 import {
   createProjectController,
@@ -18,7 +18,7 @@ import {
 
 const router = Router();
 
-router.get("/", listPublicProjectsController);
+router.get("/", optionalProtect, listPublicProjectsController);
 router.get("/admin/all", protect, requireRole("admin", "superadmin"), listAdminProjectsController);
 router.patch(
   "/reorder",
@@ -27,7 +27,7 @@ router.patch(
   validate({ body: reorderProjectsSchema }),
   reorderProjectsController
 );
-router.get("/:id", getProjectController);
+router.get("/:id", optionalProtect, getProjectController);
 router.post(
   "/",
   protect,

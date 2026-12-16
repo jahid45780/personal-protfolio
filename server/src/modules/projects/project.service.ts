@@ -43,9 +43,9 @@ export async function listProjects(query: {
   });
 }
 
-export async function getProjectById(id: string) {
+export async function getProjectById(id: string, includeUnpublished = false) {
   const project = await projectRepo.findById(id);
-  if (!project) {
+  if (!project || (!includeUnpublished && project.published === false)) {
     throw new ApiError(404, "Project not found");
   }
   return project;

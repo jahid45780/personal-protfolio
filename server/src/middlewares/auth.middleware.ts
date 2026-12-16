@@ -1,6 +1,5 @@
 import { NextFunction, Request, Response } from "express";
-import jwt from "jsonwebtoken";
-import { env } from "../config/env.js";
+import { verifyAdminJwt } from "../modules/auth/auth.service.js";
 import { ApiError } from "../utils/ApiError.js";
 
 export interface JwtAdminPayload {
@@ -19,7 +18,7 @@ declare global {
   }
 }
 
-export function protect(req: Request, _res: Response, next: NextFunction): void {
+export async function protect(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return next(new ApiError(401, "Authentication required. Please sign in."));
@@ -30,16 +29,31 @@ export function protect(req: Request, _res: Response, next: NextFunction): void 
     return next(new ApiError(401, "Invalid authentication token."));
   }
 
-  try {
-    const decoded = jwt.verify(token, env.JWT_SECRET) as JwtAdminPayload;
-    if (!decoded || !decoded.sub || !decoded.role) {
-      return next(new ApiError(401, "Invalid authentication payload."));
-    }
-    req.admin = decoded;
-    next();
-  } catch {
-    next(new ApiError(401, "Session expired or invalid. Please sign in again."));
+  const verified = await verifyAdminJwt(token);
+  if (!verified) {
+    return next(new ApiError(401, "Session expired or invalid. Please sign in again."));
   }
+
+  req.admin = verified;
+  next();
+}
+
+export async function optionalProtect(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): Promise<void> {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    const token = authHeader.slice(7).trim();
+    if (token) {
+      const verified = await verifyAdminJwt(token);
+      if (verified) {
+        req.admin = verified;
+      }
+    }
+  }
+  next();
 }
 
 export function requireRole(...roles: Array<"admin" | "superadmin">) {

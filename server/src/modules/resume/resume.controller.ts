@@ -1,7 +1,9 @@
 import { Request, Response } from "express";
+import { validateUploadedFileSignature } from "../../middlewares/upload.middleware.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { ApiResponse } from "../../utils/ApiResponse.js";
 import { catchAsync } from "../../utils/catchAsync.js";
+import { finalizeUploadedAsset } from "../admin/admin.controller.js";
 import { getActiveResume, updateResume } from "./resume.service.js";
 
 export const getResumeController = catchAsync(async (_req: Request, res: Response) => {
@@ -18,10 +20,11 @@ export const uploadResumeController = catchAsync(async (req: Request, res: Respo
   if (!req.file) {
     throw new ApiError(400, "Please attach a PDF file to upload.");
   }
-  const fileUrl = `/uploads/${req.file.filename}`;
+  validateUploadedFileSignature(req.file, "pdf");
+  const asset = await finalizeUploadedAsset(req.file, "raw");
   const resume = await updateResume(
     {
-      fileUrl,
+      fileUrl: asset.url,
       fileName: req.file.originalname,
       title: req.body.title || req.file.originalname.replace(/\.pdf$/i, ""),
     },

@@ -37,10 +37,10 @@ const DEFAULT_TECH_BADGES: TechBadgeItem[] = [
 ];
 
 const CORNER_POSITIONS = [
-  "-left-2 sm:-left-6 top-6 sm:top-8",
-  "-right-2 sm:-right-6 top-16 sm:top-20",
-  "-left-2 sm:-left-6 bottom-14 sm:bottom-16",
-  "-right-2 sm:-right-6 bottom-5 sm:bottom-7",
+  "left-0 sm:-left-6 top-5 sm:top-8",
+  "right-0 sm:-right-6 top-14 sm:top-20",
+  "left-0 sm:-left-6 bottom-12 sm:bottom-16",
+  "right-0 sm:-right-6 bottom-4 sm:bottom-7",
 ];
 
 const FLOAT_TIMINGS = [
@@ -95,9 +95,9 @@ function FloatingTechBadge({
             : undefined
         }
         whileHover={shouldAnimate ? { y: -4, scale: 1.04 } : undefined}
-        className="flex items-center gap-2.5 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white/92 dark:bg-slate-900/90 backdrop-blur-md shadow-[0_14px_34px_-10px_rgba(79,70,229,0.22),0_4px_12px_-4px_rgba(15,23,42,0.1)] dark:shadow-[0_14px_34px_-10px_rgba(0,0,0,0.6)] pointer-events-auto"
+        className="flex items-center gap-2 sm:gap-2.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white/92 dark:bg-slate-900/90 backdrop-blur-md shadow-[0_14px_34px_-10px_rgba(79,70,229,0.22),0_4px_12px_-4px_rgba(15,23,42,0.1)] dark:shadow-[0_14px_34px_-10px_rgba(0,0,0,0.6)] pointer-events-auto"
       >
-        <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden shrink-0 border border-slate-200/80 dark:border-slate-700/70 bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+        <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl overflow-hidden shrink-0 border border-slate-200/80 dark:border-slate-700/70 bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
           {badge.imageUrl && !imgFailed ? (
             <img
               src={badge.imageUrl}
@@ -171,7 +171,7 @@ export default function ProfileShowcase3D({
   return (
     <div className="w-full flex flex-col items-center">
       <div
-        className="relative w-full max-w-[356px] sm:max-w-[440px] lg:max-w-[490px] px-4 sm:px-7 py-2 select-none"
+        className="relative w-full max-w-[310px] min-[375px]:max-w-[348px] sm:max-w-[440px] lg:max-w-[490px] px-3 min-[375px]:px-4 sm:px-7 py-2 select-none"
         style={{ perspective: 1200 }}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
@@ -195,7 +195,7 @@ export default function ProfileShowcase3D({
           }
           whileHover={shouldAnimate ? { scale: 1.015 } : undefined}
           transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-          className="relative mx-auto w-full max-w-[320px] sm:max-w-[390px] lg:max-w-[430px] xl:max-w-[450px]"
+          className="relative mx-auto w-full max-w-[272px] min-[375px]:max-w-[310px] sm:max-w-[390px] lg:max-w-[430px] xl:max-w-[450px]"
         >
           {/* Continuous Vertical Floating Wrapper */}
           <motion.div

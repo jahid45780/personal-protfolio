@@ -1,8 +1,7 @@
 import { Request, Response } from "express";
-import jwt from "jsonwebtoken";
-import { env } from "../../config/env.js";
 import { ApiResponse } from "../../utils/ApiResponse.js";
 import { catchAsync } from "../../utils/catchAsync.js";
+import { verifyAdminJwt } from "../auth/auth.service.js";
 import {
   discardSiteSettingsDraft,
   getAdminSiteSettings,
@@ -13,21 +12,17 @@ import {
   updateSiteSettings,
 } from "./siteSettings.service.js";
 
-function hasValidAdminBearer(req: Request): boolean {
+async function hasValidAdminBearer(req: Request): Promise<boolean> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) return false;
   const token = authHeader.slice(7).trim();
   if (!token) return false;
-  try {
-    const decoded = jwt.verify(token, env.JWT_SECRET) as { sub?: string; role?: string };
-    return Boolean(decoded?.sub && (decoded.role === "admin" || decoded.role === "superadmin"));
-  } catch {
-    return false;
-  }
+  const verified = await verifyAdminJwt(token);
+  return Boolean(verified);
 }
 
 export const getSiteSettingsController = catchAsync(async (req: Request, res: Response) => {
-  const wantDraftPreview = req.query.preview === "draft" && hasValidAdminBearer(req);
+  const wantDraftPreview = req.query.preview === "draft" && (await hasValidAdminBearer(req));
   const settings = await getSiteSettings(wantDraftPreview);
   res.status(200).json(new ApiResponse(200, settings, "Site settings fetched"));
 });

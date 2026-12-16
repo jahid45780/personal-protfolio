@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /admin
 
-Sitemap: /sitemap.xml
+Sitemap: https://mdjahid-hossaion.vercel.app/sitemap.xml

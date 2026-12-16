@@ -16,10 +16,22 @@ export function validate(schema: ValidationTarget) {
         req.body = schema.body.parse(sanitizePlainObject(req.body));
       }
       if (schema.query) {
-        req.query = schema.query.parse(sanitizePlainObject(req.query)) as Request["query"];
+        const parsedQuery = schema.query.parse(sanitizePlainObject(req.query)) as Request["query"];
+        Object.defineProperty(req, "query", {
+          value: parsedQuery,
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
       }
       if (schema.params) {
-        req.params = schema.params.parse(sanitizePlainObject(req.params)) as Request["params"];
+        const parsedParams = schema.params.parse(sanitizePlainObject(req.params)) as Request["params"];
+        Object.defineProperty(req, "params", {
+          value: parsedParams,
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
       }
       next();
     } catch (err) {

@@ -72,7 +72,7 @@ function groupByCategory(list) {
 
 const SkillCard = ({ icon: Icon, title, skills, color, isBusiness }) => (
   <Card className="h-full bg-white/85 dark:bg-slate-900/65 border-slate-200 dark:border-slate-800 hover:border-indigo-500/50 transition-all duration-300">
-    <CardContent className="p-6 space-y-5">
+    <CardContent className="p-4 sm:p-6 space-y-5">
       <div className="flex items-center gap-3">
         <div
           className={`w-10 h-10 rounded-xl flex items-center justify-center ${
@@ -163,7 +163,7 @@ const SkillsSection = () => {
 
         {/* Filter Tabs */}
         <div className="flex justify-center">
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-200/75 dark:bg-slate-900/80 border border-slate-300/60 dark:border-slate-800">
+          <div className="w-full sm:w-auto inline-flex flex-wrap justify-center items-center gap-1 p-1 rounded-xl bg-slate-200/75 dark:bg-slate-900/80 border border-slate-300/60 dark:border-slate-800">
             {[
               { id: "all", label: "All Capabilities" },
               { id: "technical", label: "Technical Skills" },
@@ -173,7 +173,7 @@ const SkillsSection = () => {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveGroup(tab.id)}
-                className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+                className={`min-h-[40px] px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors text-center ${
                   activeGroup === tab.id
                     ? "bg-white dark:bg-indigo-600 text-slate-900 dark:text-white shadow-sm"
                     : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"

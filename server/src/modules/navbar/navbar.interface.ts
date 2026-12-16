@@ -10,6 +10,7 @@ export interface NavLinkItem {
   id: string;
   label: string;
   href: string;
+  icon?: string;
   isExternal: boolean;
   enabled: boolean;
   order: number;
@@ -19,10 +20,14 @@ export interface NavLinkItem {
 export interface NavbarLogoConfig {
   visible: boolean;
   text: string;
+  secondaryText?: string;
   imageUrl: string;
   link: string;
   size: "sm" | "md" | "lg";
   position: "left" | "center";
+  typography?: "outfit" | "display" | "editorial" | "mono";
+  enable3D?: boolean;
+  enableAnimation?: boolean;
 }
 
 export interface NavbarDesignConfig {
@@ -40,6 +45,7 @@ export interface NavbarDesignConfig {
   linkSpacing: number;
   borderRadius: number;
   shadow: "none" | "sm" | "md" | "lg";
+  floating?: boolean;
 }
 
 export interface NavbarResponsiveConfig {
@@ -81,10 +87,14 @@ export interface NavbarThreeDConfig {
   blurIntensity: number;
   opacity: number;
   speed: number;
+  hoverEffects?: "tilt" | "glow" | "magnetic" | "none";
+  activeIndicator?: "underline" | "pill3d" | "glow";
+  floatingContainer?: boolean;
 }
 
 export interface NavbarConfigData {
   key: string;
+  enabled?: boolean;
   logo: NavbarLogoConfig;
   links: NavLinkItem[];
   design: NavbarDesignConfig;

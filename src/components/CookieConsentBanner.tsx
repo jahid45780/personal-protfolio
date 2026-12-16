@@ -1,5 +1,6 @@
 import { Shield, X } from "lucide-react";
 import { usePortfolio } from "@/context/PortfolioContext";
+import { useNavigationMode } from "@/lib/useNavigationMode";
 
 export default function CookieConsentBanner() {
   const {
@@ -10,6 +11,7 @@ export default function CookieConsentBanner() {
     declineAnalyticsConsent,
     closeConsentModal,
   } = usePortfolio();
+  const { showBottomNav } = useNavigationMode();
 
   if (!integrations) return null;
 
@@ -27,7 +29,9 @@ export default function CookieConsentBanner() {
     <div
       role="dialog"
       aria-label={integrations.consent?.bannerTitle || "Privacy Preferences"}
-      className="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-50 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0b1020]/95 backdrop-blur-md shadow-2xl p-5 text-slate-900 dark:text-slate-100"
+      className={`fixed right-4 left-4 sm:left-auto sm:max-w-md z-50 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0b1020]/95 backdrop-blur-md shadow-2xl p-5 text-slate-900 dark:text-slate-100 ${
+        showBottomNav ? "bottom-24 sm:bottom-24" : "bottom-4"
+      }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">

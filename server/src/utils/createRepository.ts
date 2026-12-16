@@ -48,6 +48,7 @@ export class Repository<T extends Record<string, unknown>> {
   private readonly collectionKey: string;
   private readonly seedData: T[];
   private seededMongo = false;
+  private mongoSeedPromise: Promise<void> | null = null;
 
   constructor(model: Model<any>, collectionKey: string, seedData: T[] = []) {
     this.model = model;
@@ -78,11 +79,23 @@ export class Repository<T extends Record<string, unknown>> {
 
   async ensureMongoSeed(): Promise<void> {
     if (!isMongoConnected() || this.seededMongo || this.seedData.length === 0) return;
-    this.seededMongo = true;
-    const count = await this.model.countDocuments();
-    if (count === 0) {
-      await this.model.insertMany(this.seedData);
+    if (this.mongoSeedPromise) {
+      return this.mongoSeedPromise;
     }
+
+    this.mongoSeedPromise = (async () => {
+      try {
+        const count = await this.model.countDocuments();
+        if (count === 0) {
+          await this.model.insertMany(this.seedData);
+        }
+        this.seededMongo = true;
+      } finally {
+        this.mongoSeedPromise = null;
+      }
+    })();
+
+    return this.mongoSeedPromise;
   }
 
   async findAll(options: QueryOptions = {}): Promise<PaginatedResult<T & EntityRecord>> {

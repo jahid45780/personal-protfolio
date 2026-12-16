@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Github, Linkedin, Facebook, Mail, Globe, ArrowUpRight, Lock, Shield, Building2 } from "lucide-react";
 import { usePortfolio } from "@/context/PortfolioContext";
+import { useNavigationMode } from "@/lib/useNavigationMode";
 import { trackResumeDownload } from "@/lib/tracking";
 
 function resolveSocialIcon(iconName: string) {
@@ -20,6 +21,7 @@ function resolveSocialIcon(iconName: string) {
 
 export default function Footer() {
   const { settings, navbar, socialLinks, resume, integrations, openConsentModal } = usePortfolio();
+  const { showBottomNav } = useNavigationMode();
 
   const footerCfg = settings?.footer || {
     isVisible: true,
@@ -40,9 +42,9 @@ export default function Footer() {
   const adminPortalElement = footerCfg.showAdminPortalLink !== false && (
     <Link
       to="/admin/login"
-      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200/80 dark:border-slate-800/80 text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-sky-400 hover:border-indigo-400/50 transition-colors whitespace-nowrap"
+      className="relative z-10 inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200/80 dark:border-slate-800/80 text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-sky-400 hover:border-indigo-400/50 transition-colors whitespace-nowrap"
     >
-      <Lock className="w-3 h-3" />
+      <Lock className="w-3.5 h-3.5" />
       <span>{footerCfg.adminPortalLabel || "Admin Portal"}</span>
     </Link>
   );
@@ -52,10 +54,14 @@ export default function Footer() {
     (company?.enabled ?? true) && (company?.showInFooter ?? true) && Boolean(company?.websiteUrl || company?.companyName);
 
   return (
-    <footer className="relative z-10 border-t border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-[#060810]/75 backdrop-blur-sm">
+    <footer
+      className={`relative z-10 border-t border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-[#060810]/75 backdrop-blur-sm ${
+        showBottomNav ? "pb-24 sm:pb-24" : ""
+      }`}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
-          <div className="space-y-3">
+          <div className="space-y-3 min-w-0">
             <Link
               to="/"
               className="font-display text-lg font-bold text-slate-900 dark:text-white"
@@ -66,9 +72,11 @@ export default function Footer() {
               {settings?.footerText ||
                 "Built by MD Jahid Hossain · Full-Stack Developer & Backend Engineer"}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-500 break-words">
               {settings?.contactLocation || "Dhaka, Bangladesh"} ·{" "}
-              {settings?.contactEmail || "mdjahidhossain22233@gmail.com"}
+              <span className="break-all sm:break-normal">
+                {settings?.contactEmail || "mdjahidhossain22233@gmail.com"}
+              </span>
             </p>
           </div>
 

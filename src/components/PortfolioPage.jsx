@@ -174,7 +174,7 @@ const AboutMe = () => {
                   whileHover={shouldAnimate ? { y: -2, scale: 1.015 } : undefined}
                   whileTap={shouldAnimate ? { scale: 0.985 } : undefined}
                   transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="group relative inline-flex items-center gap-2.5 px-6 py-3 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-500 hover:from-indigo-500 hover:via-violet-500 hover:to-sky-400 shadow-lg shadow-indigo-500/20 hover:shadow-xl hover:shadow-indigo-500/30 transition-all duration-200 whitespace-nowrap"
+                  className="group relative w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-500 hover:from-indigo-500 hover:via-violet-500 hover:to-sky-400 shadow-lg shadow-indigo-500/20 hover:shadow-xl hover:shadow-indigo-500/30 transition-all duration-200 whitespace-nowrap"
                 >
                   <FileDown className="w-4 h-4 transition-transform duration-200 group-hover:translate-y-0.5" />
                   <span>{about?.cvLabel || "Download Resume PDF"}</span>

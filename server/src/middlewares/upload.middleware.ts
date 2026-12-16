@@ -1,10 +1,17 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import multer from "multer";
 import { ApiError } from "../utils/ApiError.js";
 
-export const UPLOAD_DIR = path.resolve(process.cwd(), "server/uploads");
+const isServerlessRuntime = Boolean(
+  process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+);
+
+export const UPLOAD_DIR = isServerlessRuntime
+  ? path.join(os.tmpdir(), "portfolio-uploads")
+  : path.resolve(process.cwd(), "server/uploads");
 
 function ensureUploadDir(): void {
   if (!fs.existsSync(UPLOAD_DIR)) {
@@ -111,4 +118,103 @@ export function resolveSafeUploadPath(filename: string): string | null {
     return null;
   }
   return resolved;
+}
+
+export function safeUnlink(filePath?: string): void {
+  if (!filePath) return;
+  try {
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+  } catch {
+    // Best-effort temp file cleanup
+  }
+}
+
+function readHeaderBytes(filePath: string, length = 32): Buffer {
+  const fd = fs.openSync(filePath, "r");
+  try {
+    const buf = Buffer.alloc(length);
+    const bytesRead = fs.readSync(fd, buf, 0, length, 0);
+    return buf.subarray(0, bytesRead);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+export function validateUploadedFileSignature(
+  file: Express.Multer.File,
+  kind: "image" | "video" | "subtitle" | "pdf"
+): void {
+  if (!file?.path || !fs.existsSync(file.path)) {
+    throw new ApiError(400, "Uploaded file could not be verified on disk.");
+  }
+
+  const header = readHeaderBytes(file.path, 64);
+
+  if (kind === "image") {
+    const isJpeg = header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+    const isPng =
+      header.length >= 8 &&
+      header[0] === 0x89 &&
+      header[1] === 0x50 &&
+      header[2] === 0x4e &&
+      header[3] === 0x47 &&
+      header[4] === 0x0d &&
+      header[5] === 0x0a &&
+      header[6] === 0x1a &&
+      header[7] === 0x0a;
+    const isGif =
+      header.length >= 6 &&
+      (header.subarray(0, 6).toString("ascii") === "GIF87a" ||
+        header.subarray(0, 6).toString("ascii") === "GIF89a");
+    const isWebp =
+      header.length >= 12 &&
+      header.subarray(0, 4).toString("ascii") === "RIFF" &&
+      header.subarray(8, 12).toString("ascii") === "WEBP";
+
+    if (!isJpeg && !isPng && !isGif && !isWebp) {
+      safeUnlink(file.path);
+      throw new ApiError(400, "File content does not match a valid JPG, PNG, GIF, or WebP image.");
+    }
+    return;
+  }
+
+  if (kind === "pdf") {
+    const isPdf = header.length >= 5 && header.subarray(0, 5).toString("ascii") === "%PDF-";
+    if (!isPdf) {
+      safeUnlink(file.path);
+      throw new ApiError(400, "Uploaded file is not a valid PDF document.");
+    }
+    return;
+  }
+
+  if (kind === "video") {
+    const hasFtyp = header.length >= 12 && header.subarray(4, 8).toString("ascii") === "ftyp";
+    const isWebm =
+      header.length >= 4 &&
+      header[0] === 0x1a &&
+      header[1] === 0x45 &&
+      header[2] === 0xdf &&
+      header[3] === 0xa3;
+    const isOgg = header.length >= 4 && header.subarray(0, 4).toString("ascii") === "OggS";
+
+    if (!hasFtyp && !isWebm && !isOgg) {
+      safeUnlink(file.path);
+      throw new ApiError(400, "File content does not match a valid MP4, MOV, WebM, or OGV video.");
+    }
+    return;
+  }
+
+  if (kind === "subtitle") {
+    if (header.includes(0x00)) {
+      safeUnlink(file.path);
+      throw new ApiError(400, "Subtitle file contains invalid binary bytes.");
+    }
+    const sample = fs.readFileSync(file.path, "utf8").slice(0, 2000).toLowerCase();
+    if (sample.includes("<script") || sample.includes("javascript:")) {
+      safeUnlink(file.path);
+      throw new ApiError(400, "Subtitle file contains disallowed markup.");
+    }
+  }
 }

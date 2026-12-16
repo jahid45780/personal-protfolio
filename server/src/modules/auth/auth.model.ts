@@ -7,6 +7,7 @@ const adminSchema = new Schema(
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ["admin", "superadmin"], default: "superadmin" },
     isActive: { type: Boolean, default: true },
+    tokenVersion: { type: Number, default: 0 },
     lastLoginAt: { type: String, default: null },
   },
   { timestamps: true }

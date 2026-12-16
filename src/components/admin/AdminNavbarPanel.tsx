@@ -11,11 +11,14 @@ import {
   Upload,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { NAV_ICON_OPTIONS, resolveNavIcon } from "@/lib/navIcons";
 import {
   usePortfolio,
+  type MobileNavItem,
   type NavbarConfigData,
   type NavDropdownItem,
   type NavLinkItem,
+  type NavigationConfigData,
 } from "@/context/PortfolioContext";
 
 interface Props {
@@ -23,10 +26,21 @@ interface Props {
   onDataChanged: () => Promise<void>;
 }
 
-type SubTab = "links" | "logo" | "design" | "behavior" | "theme" | "threeD" | "footer";
+type SubTab =
+  | "links"
+  | "mobileBottom"
+  | "breakpoints"
+  | "logo"
+  | "design"
+  | "behavior"
+  | "theme"
+  | "threeD"
+  | "footer";
 
 const SUB_TABS: Array<{ id: SubTab; label: string }> = [
-  { id: "links", label: "Links & Dropdowns" },
+  { id: "links", label: "Desktop Links" },
+  { id: "mobileBottom", label: "Mobile Bottom Nav" },
+  { id: "breakpoints", label: "Breakpoints & Tablet" },
   { id: "logo", label: "Logo" },
   { id: "design", label: "Design & Colors" },
   { id: "behavior", label: "Behavior & Responsive" },
@@ -39,12 +53,14 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
   const { settings } = usePortfolio();
   const [subTab, setSubTab] = useState<SubTab>("links");
   const [config, setConfig] = useState<NavbarConfigData | null>(null);
+  const [navConfig, setNavConfig] = useState<NavigationConfigData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const [newLink, setNewLink] = useState({
     label: "",
     href: "",
+    icon: "Compass",
     isExternal: false,
     enabled: true,
   });
@@ -56,6 +72,16 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
     isExternal: false,
   });
 
+  const [newMobileItem, setNewMobileItem] = useState({
+    label: "",
+    href: "",
+    icon: "Compass",
+    isExternal: false,
+    enabled: true,
+  });
+  const [editingMobileId, setEditingMobileId] = useState<string | null>(null);
+  const [mobileEditDraft, setMobileEditDraft] = useState<MobileNavItem | null>(null);
+
   const [footerForm, setFooterForm] = useState({
     isVisible: true,
     showAdminPortalLink: true,
@@ -66,8 +92,14 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
   const loadNavbar = async () => {
     setLoading(true);
     try {
-      const res = await api.get<NavbarConfigData>("/navbar/admin");
-      setConfig(res.data);
+      const [navRes, fullNavRes] = await Promise.all([
+        api.get<NavbarConfigData>("/navbar/admin"),
+        api.get<NavigationConfigData>("/navigation/admin").catch(() => ({ data: null })),
+      ]);
+      setConfig(navRes.data);
+      if (fullNavRes.data) {
+        setNavConfig(fullNavRes.data);
+      }
     } catch (err) {
       onNotify("error", err instanceof Error ? err.message : "Failed to load navbar config");
     } finally {
@@ -96,6 +128,7 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
     setSaving(true);
     try {
       await api.patch("/navbar/settings", {
+        enabled: config.enabled ?? true,
         logo: config.logo,
         design: config.design,
         responsive: config.responsive,
@@ -110,6 +143,126 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
       onNotify("error", err instanceof Error ? err.message : "Failed to update navbar");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSaveNavigationSettings = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!navConfig || !config) return;
+    setSaving(true);
+    try {
+      await api.patch("/navigation/settings", {
+        desktop: { enabled: config.enabled ?? true },
+        mobileBottom: {
+          enabled: navConfig.mobileBottom.enabled,
+          maxItems: navConfig.mobileBottom.maxItems,
+          activeItemOverride: navConfig.mobileBottom.activeItemOverride,
+          backgroundColor: navConfig.mobileBottom.backgroundColor,
+          lightBackgroundColor: navConfig.mobileBottom.lightBackgroundColor,
+          transparency: navConfig.mobileBottom.transparency,
+          blurIntensity: navConfig.mobileBottom.blurIntensity,
+          borderColor: navConfig.mobileBottom.borderColor,
+          borderGlow: navConfig.mobileBottom.borderGlow,
+          activeColor: navConfig.mobileBottom.activeColor,
+          animation: navConfig.mobileBottom.animation,
+          iconSize: navConfig.mobileBottom.iconSize,
+          showLabels: navConfig.mobileBottom.showLabels,
+          height: navConfig.mobileBottom.height,
+          bottomSpacing: navConfig.mobileBottom.bottomSpacing,
+          safeAreaEnabled: navConfig.mobileBottom.safeAreaEnabled,
+        },
+        breakpoints: navConfig.breakpoints,
+      });
+      onNotify("success", "Mobile & breakpoint navigation settings saved");
+      await loadNavbar();
+      await onDataChanged();
+    } catch (err) {
+      onNotify("error", err instanceof Error ? err.message : "Failed to save navigation settings");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddMobileItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.post("/navigation/mobile-items", newMobileItem);
+      setNewMobileItem({
+        label: "",
+        href: "",
+        icon: "Compass",
+        isExternal: false,
+        enabled: true,
+      });
+      onNotify("success", "Mobile bottom nav item added");
+      await loadNavbar();
+      await onDataChanged();
+    } catch (err) {
+      onNotify("error", err instanceof Error ? err.message : "Failed to add mobile nav item");
+    }
+  };
+
+  const handleToggleMobileItem = async (item: MobileNavItem) => {
+    try {
+      await api.patch(`/navigation/mobile-items/${item.id}`, { enabled: !item.enabled });
+      onNotify("success", `${item.label} ${item.enabled ? "hidden" : "enabled"}`);
+      await loadNavbar();
+      await onDataChanged();
+    } catch (err) {
+      onNotify("error", err instanceof Error ? err.message : "Failed to update item");
+    }
+  };
+
+  const handleMoveMobileItem = async (index: number, direction: -1 | 1) => {
+    if (!navConfig) return;
+    const list = [...navConfig.mobileBottom.items];
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= list.length) return;
+    const [moved] = list.splice(index, 1);
+    list.splice(targetIdx, 0, moved);
+    try {
+      await api.patch("/navigation/mobile-items/reorder", {
+        orderedIds: list.map((i) => i.id),
+      });
+      await loadNavbar();
+      await onDataChanged();
+    } catch (err) {
+      onNotify("error", err instanceof Error ? err.message : "Failed to reorder items");
+    }
+  };
+
+  const handleSaveMobileEdit = async () => {
+    if (!mobileEditDraft) return;
+    try {
+      await api.patch(`/navigation/mobile-items/${mobileEditDraft.id}`, {
+        label: mobileEditDraft.label,
+        href: mobileEditDraft.href,
+        icon: mobileEditDraft.icon,
+        isExternal: mobileEditDraft.isExternal,
+        enabled: mobileEditDraft.enabled,
+      });
+      setEditingMobileId(null);
+      setMobileEditDraft(null);
+      onNotify("success", "Mobile nav item updated");
+      await loadNavbar();
+      await onDataChanged();
+    } catch (err) {
+      onNotify("error", err instanceof Error ? err.message : "Failed to save mobile nav item");
+    }
+  };
+
+  const handleDeleteMobileItem = async (id: string) => {
+    try {
+      await api.delete(`/navigation/mobile-items/${id}`);
+      onNotify("success", "Mobile nav item deleted");
+      if (editingMobileId === id) {
+        setEditingMobileId(null);
+        setMobileEditDraft(null);
+      }
+      await loadNavbar();
+      await onDataChanged();
+    } catch (err) {
+      onNotify("error", err instanceof Error ? err.message : "Failed to delete mobile nav item");
     }
   };
 
@@ -134,7 +287,7 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
     e.preventDefault();
     try {
       await api.post("/navbar/links", newLink);
-      setNewLink({ label: "", href: "", isExternal: false, enabled: true });
+      setNewLink({ label: "", href: "", icon: "Compass", isExternal: false, enabled: true });
       onNotify("success", "Navigation link added");
       await loadNavbar();
       await onDataChanged();
@@ -192,6 +345,7 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
       await api.patch(`/navbar/links/${editDraft.id}`, {
         label: editDraft.label,
         href: editDraft.href,
+        icon: editDraft.icon || "Compass",
         isExternal: editDraft.isExternal,
         enabled: editDraft.enabled,
         children: editDraft.children || [],
@@ -267,10 +421,30 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
         <div className="space-y-6">
           <form
             onSubmit={handleAddLink}
-            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-6 space-y-4"
+            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 sm:p-6 space-y-4"
           >
-            <h2 className="font-display text-lg font-bold">Add Navigation Link</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-lg font-bold">Add Desktop Navigation Link</h2>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold">
+                <input
+                  type="checkbox"
+                  checked={config.enabled !== false}
+                  onChange={async (e) => {
+                    const nextEnabled = e.target.checked;
+                    setConfig({ ...config, enabled: nextEnabled });
+                    try {
+                      await api.patch("/navbar/settings", { enabled: nextEnabled });
+                      onNotify("success", `Desktop navbar ${nextEnabled ? "enabled" : "disabled"}`);
+                      await onDataChanged();
+                    } catch (err) {
+                      onNotify("error", err instanceof Error ? err.message : "Toggle failed");
+                    }
+                  }}
+                />
+                <span>Desktop Top Navbar Enabled</span>
+              </label>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
               <input
                 required
                 placeholder="Label (e.g. Case Studies)"
@@ -285,6 +459,18 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
                 onChange={(e) => setNewLink({ ...newLink, href: e.target.value })}
                 className="sm:col-span-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
               />
+              <select
+                value={newLink.icon}
+                onChange={(e) => setNewLink({ ...newLink, icon: e.target.value })}
+                aria-label="Link icon"
+                className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+              >
+                {NAV_ICON_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    Icon: {opt.label}
+                  </option>
+                ))}
+              </select>
               <div className="flex items-center gap-3">
                 <label className="inline-flex items-center gap-1.5 text-xs font-medium">
                   <input
@@ -385,7 +571,7 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
 
                   {editingLinkId === item.id && editDraft && (
                     <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-4">
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                         <input
                           value={editDraft.label}
                           onChange={(e) => setEditDraft({ ...editDraft, label: e.target.value })}
@@ -398,6 +584,17 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
                           placeholder="Destination URL or route"
                           className="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm"
                         />
+                        <select
+                          value={editDraft.icon || "Compass"}
+                          onChange={(e) => setEditDraft({ ...editDraft, icon: e.target.value })}
+                          className="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm"
+                        >
+                          {NAV_ICON_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              Icon: {opt.label}
+                            </option>
+                          ))}
+                        </select>
                         <label className="inline-flex items-center gap-2 text-xs font-medium px-2">
                           <input
                             type="checkbox"
@@ -406,7 +603,7 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
                               setEditDraft({ ...editDraft, isExternal: e.target.checked })
                             }
                           />
-                          <span>Open in new tab (external)</span>
+                          <span>Open in new tab</span>
                         </label>
                       </div>
 
@@ -483,21 +680,688 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
         </div>
       )}
 
+      {/* MOBILE BOTTOM NAVIGATION */}
+      {subTab === "mobileBottom" && navConfig && (
+        <div className="space-y-6">
+          {/* Add Mobile Bottom Nav Item */}
+          <form
+            onSubmit={handleAddMobileItem}
+            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-bold">Mobile Floating Bottom Navigation</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Replaces mobile top menus with a sleek floating pill bottom bar above the device safe area.
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold">
+                <input
+                  type="checkbox"
+                  checked={navConfig.mobileBottom.enabled}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: { ...navConfig.mobileBottom, enabled: e.target.checked },
+                    })
+                  }
+                />
+                <span>Mobile Bottom Nav Enabled</span>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+              <input
+                required
+                placeholder="Label (e.g. Home)"
+                value={newMobileItem.label}
+                onChange={(e) => setNewMobileItem({ ...newMobileItem, label: e.target.value })}
+                className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+              />
+              <input
+                required
+                placeholder="/skills, #about, or /projects"
+                value={newMobileItem.href}
+                onChange={(e) => setNewMobileItem({ ...newMobileItem, href: e.target.value })}
+                className="sm:col-span-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+              />
+              <select
+                value={newMobileItem.icon}
+                onChange={(e) => setNewMobileItem({ ...newMobileItem, icon: e.target.value })}
+                className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+              >
+                {NAV_ICON_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    Icon: {opt.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white"
+              >
+                <Plus className="w-4 h-4" /> Add Item
+              </button>
+            </div>
+          </form>
+
+          {/* Manage & Reorder Mobile Items */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 sm:p-6 space-y-3">
+            <h3 className="font-display text-base font-bold">Mobile Bottom Nav Items</h3>
+            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              {navConfig.mobileBottom.items.map((item, idx) => {
+                const IconComp = resolveNavIcon(item.icon, item.href);
+                return (
+                  <div key={item.id} className="py-3 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                          <IconComp className="w-4 h-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-sm">{item.label}</span>
+                            {!item.enabled && (
+                              <span className="text-xs text-amber-500 font-medium">Hidden</span>
+                            )}
+                          </div>
+                          <div className="text-xs text-slate-500 font-mono truncate">
+                            {item.href} · {item.icon}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveMobileItem(idx, -1)}
+                          aria-label="Move up"
+                          className="p-1.5 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === navConfig.mobileBottom.items.length - 1}
+                          onClick={() => handleMoveMobileItem(idx, 1)}
+                          aria-label="Move down"
+                          className="p-1.5 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleMobileItem(item)}
+                          aria-label="Toggle item"
+                          className="p-1.5 rounded border border-slate-200 dark:border-slate-700"
+                        >
+                          {item.enabled ? (
+                            <Eye className="w-3.5 h-3.5 text-emerald-500" />
+                          ) : (
+                            <EyeOff className="w-3.5 h-3.5 text-slate-400" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (editingMobileId === item.id) {
+                              setEditingMobileId(null);
+                              setMobileEditDraft(null);
+                            } else {
+                              setEditingMobileId(item.id);
+                              setMobileEditDraft({ ...item });
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded text-xs font-semibold border border-slate-200 dark:border-slate-700"
+                        >
+                          {editingMobileId === item.id ? "Close" : "Edit"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMobileItem(item.id)}
+                          aria-label="Delete item"
+                          className="p-1.5 rounded text-red-500 hover:bg-red-500/10"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {editingMobileId === item.id && mobileEditDraft && (
+                      <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                          <input
+                            value={mobileEditDraft.label}
+                            onChange={(e) =>
+                              setMobileEditDraft({ ...mobileEditDraft, label: e.target.value })
+                            }
+                            placeholder="Label"
+                            className="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm"
+                          />
+                          <input
+                            value={mobileEditDraft.href}
+                            onChange={(e) =>
+                              setMobileEditDraft({ ...mobileEditDraft, href: e.target.value })
+                            }
+                            placeholder="Route or #section"
+                            className="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm"
+                          />
+                          <select
+                            value={mobileEditDraft.icon}
+                            onChange={(e) =>
+                              setMobileEditDraft({ ...mobileEditDraft, icon: e.target.value })
+                            }
+                            className="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm"
+                          >
+                            {NAV_ICON_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={handleSaveMobileEdit}
+                            className="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white"
+                          >
+                            Save Item
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Mobile Bottom Nav Styling & Glassmorphism Form */}
+          <form
+            onSubmit={handleSaveNavigationSettings}
+            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 sm:p-6 space-y-5"
+          >
+            <h3 className="font-display text-base font-bold">
+              Bottom Nav Glassmorphism, Sizing &amp; Animations
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={navConfig.mobileBottom.showLabels}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: {
+                        ...navConfig.mobileBottom,
+                        showLabels: e.target.checked,
+                      },
+                    })
+                  }
+                />
+                <span>Show Text Labels</span>
+              </label>
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={navConfig.mobileBottom.borderGlow}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: {
+                        ...navConfig.mobileBottom,
+                        borderGlow: e.target.checked,
+                      },
+                    })
+                  }
+                />
+                <span>Indigo / Purple Border Glow</span>
+              </label>
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={navConfig.mobileBottom.safeAreaEnabled}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: {
+                        ...navConfig.mobileBottom,
+                        safeAreaEnabled: e.target.checked,
+                      },
+                    })
+                  }
+                />
+                <span>Safe-Area Bottom Offset</span>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Max Displayed Items (2 - 6)</label>
+                <input
+                  type="number"
+                  min={2}
+                  max={6}
+                  value={navConfig.mobileBottom.maxItems}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: {
+                        ...navConfig.mobileBottom,
+                        maxItems: Number(e.target.value),
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Height (px: 50 - 80)</label>
+                <input
+                  type="number"
+                  min={50}
+                  max={80}
+                  value={navConfig.mobileBottom.height}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: {
+                        ...navConfig.mobileBottom,
+                        height: Number(e.target.value),
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Bottom Spacing (px: 0 - 32)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={32}
+                  value={navConfig.mobileBottom.bottomSpacing}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: {
+                        ...navConfig.mobileBottom,
+                        bottomSpacing: Number(e.target.value),
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Transparency (0.2 - 1.0)</label>
+                <input
+                  type="number"
+                  min={0.2}
+                  max={1}
+                  step={0.05}
+                  value={navConfig.mobileBottom.transparency}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: {
+                        ...navConfig.mobileBottom,
+                        transparency: Number(e.target.value),
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Glass Blur (px: 0 - 32)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={32}
+                  value={navConfig.mobileBottom.blurIntensity}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: {
+                        ...navConfig.mobileBottom,
+                        blurIntensity: Number(e.target.value),
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Icon Size</label>
+                <select
+                  value={navConfig.mobileBottom.iconSize}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: {
+                        ...navConfig.mobileBottom,
+                        iconSize: e.target.value as "sm" | "md" | "lg",
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+                >
+                  <option value="sm">Compact (16px)</option>
+                  <option value="md">Balanced (18px)</option>
+                  <option value="lg">Large (22px)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Motion Style</label>
+                <select
+                  value={navConfig.mobileBottom.animation}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: {
+                        ...navConfig.mobileBottom,
+                        animation: e.target.value as "spring" | "slide" | "glow" | "none",
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+                >
+                  <option value="spring">Spring Physics</option>
+                  <option value="slide">Smooth Slide</option>
+                  <option value="glow">Active Halo Glow</option>
+                  <option value="none">Reduced / None</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Dark Mode Background</label>
+                <input
+                  value={navConfig.mobileBottom.backgroundColor}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: {
+                        ...navConfig.mobileBottom,
+                        backgroundColor: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Light Mode Background</label>
+                <input
+                  value={navConfig.mobileBottom.lightBackgroundColor}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: {
+                        ...navConfig.mobileBottom,
+                        lightBackgroundColor: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Border Color</label>
+                <input
+                  value={navConfig.mobileBottom.borderColor}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: {
+                        ...navConfig.mobileBottom,
+                        borderColor: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Active Highlight Color</label>
+                <input
+                  value={navConfig.mobileBottom.activeColor}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: {
+                        ...navConfig.mobileBottom,
+                        activeColor: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">
+                  Active Item Override (Optional)
+                </label>
+                <input
+                  placeholder="Leave blank for auto detection"
+                  value={navConfig.mobileBottom.activeItemOverride}
+                  onChange={(e) =>
+                    setNavConfig({
+                      ...navConfig,
+                      mobileBottom: {
+                        ...navConfig.mobileBottom,
+                        activeItemOverride: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white"
+              >
+                <Save className="w-4 h-4" />
+                <span>{saving ? "Saving..." : "Save Bottom Nav Settings"}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* BREAKPOINTS & TABLET SWITCHING */}
+      {subTab === "breakpoints" && navConfig && (
+        <form
+          onSubmit={handleSaveNavigationSettings}
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 sm:p-6 space-y-5"
+        >
+          <div>
+            <h2 className="font-display text-lg font-bold">
+              Dynamic Responsive Breakpoints &amp; Navigation Switching
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Control exact viewport widths where Desktop Top Navigation switches to Mobile Bottom Navigation or Tablet layouts.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <label className="inline-flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={config.enabled !== false}
+                onChange={(e) => setConfig({ ...config, enabled: e.target.checked })}
+              />
+              <span>Enable Desktop Top Navigation Bar</span>
+            </label>
+            <label className="inline-flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={navConfig.mobileBottom.enabled}
+                onChange={(e) =>
+                  setNavConfig({
+                    ...navConfig,
+                    mobileBottom: { ...navConfig.mobileBottom, enabled: e.target.checked },
+                  })
+                }
+              />
+              <span>Enable Mobile Bottom Navigation Bar</span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Mobile Max Width Breakpoint (px)
+              </label>
+              <input
+                type="number"
+                min={420}
+                max={1023}
+                value={navConfig.breakpoints.mobileMaxWidth}
+                onChange={(e) =>
+                  setNavConfig({
+                    ...navConfig,
+                    breakpoints: {
+                      ...navConfig.breakpoints,
+                      mobileMaxWidth: Number(e.target.value),
+                    },
+                  })
+                }
+                className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Desktop Min Width Breakpoint (px)
+              </label>
+              <input
+                type="number"
+                min={768}
+                max={1440}
+                value={navConfig.breakpoints.desktopMinWidth}
+                onChange={(e) =>
+                  setNavConfig({
+                    ...navConfig,
+                    breakpoints: {
+                      ...navConfig.breakpoints,
+                      desktopMinWidth: Number(e.target.value),
+                    },
+                  })
+                }
+                className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">Tablet Navigation Mode</label>
+              <select
+                value={navConfig.breakpoints.tabletBehavior}
+                onChange={(e) =>
+                  setNavConfig({
+                    ...navConfig,
+                    breakpoints: {
+                      ...navConfig.breakpoints,
+                      tabletBehavior: e.target.value as
+                        | "top-compact"
+                        | "top-full"
+                        | "bottom-nav",
+                    },
+                  })
+                }
+                className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+              >
+                <option value="top-compact">Compact Top Bar + Slide Menu</option>
+                <option value="top-full">Full Horizontal Desktop Links</option>
+                <option value="bottom-nav">Floating Bottom Navigation Bar</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">Bottom Nav Visibility Rule</label>
+              <select
+                value={navConfig.breakpoints.bottomNavVisibility}
+                onChange={(e) =>
+                  setNavConfig({
+                    ...navConfig,
+                    breakpoints: {
+                      ...navConfig.breakpoints,
+                      bottomNavVisibility: e.target.value as
+                        | "mobile-only"
+                        | "mobile-and-tablet"
+                        | "hidden",
+                    },
+                  })
+                }
+                className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+              >
+                <option value="mobile-only">Mobile Viewports Only</option>
+                <option value="mobile-and-tablet">Mobile &amp; Tablet Viewports</option>
+                <option value="hidden">Hidden Everywhere (Fallback to Hamburger)</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white"
+            >
+              <Save className="w-4 h-4" />
+              <span>{saving ? "Saving..." : "Save Breakpoint Rules"}</span>
+            </button>
+          </div>
+        </form>
+      )}
+
       {/* LOGO SETTINGS */}
       {subTab === "logo" && (
         <form
           onSubmit={handleSaveNavbarSettings}
-          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-6 space-y-4"
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-6 space-y-5"
         >
-          <h2 className="font-display text-lg font-bold">Navbar Logo Management</h2>
+          <h2 className="font-display text-lg font-bold">Jahid 3D Brand Logo Management</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-1">Logo Text</label>
+              <label className="block text-xs font-semibold mb-1">Primary Logo Text</label>
               <input
                 value={config.logo.text}
                 onChange={(e) =>
                   setConfig({ ...config, logo: { ...config.logo, text: e.target.value } })
                 }
+                placeholder="JAHID"
+                className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Secondary Logo Text (optional)
+              </label>
+              <input
+                value={config.logo.secondaryText ?? ""}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    logo: { ...config.logo, secondaryText: e.target.value },
+                  })
+                }
+                placeholder="HOSSAIN"
                 className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
               />
             </div>
@@ -528,53 +1392,97 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
                 </label>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold mb-1">Logo Size</label>
-                <select
-                  value={config.logo.size}
-                  onChange={(e) =>
-                    setConfig({
-                      ...config,
-                      logo: { ...config.logo, size: e.target.value as "sm" | "md" | "lg" },
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
-                >
-                  <option value="sm">Small</option>
-                  <option value="md">Medium</option>
-                  <option value="lg">Large</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">Logo Position</label>
-                <select
-                  value={config.logo.position}
-                  onChange={(e) =>
-                    setConfig({
-                      ...config,
-                      logo: { ...config.logo, position: e.target.value as "left" | "center" },
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
-                >
-                  <option value="left">Left</option>
-                  <option value="center">Center</option>
-                </select>
-              </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Logo Size</label>
+              <select
+                value={config.logo.size}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    logo: { ...config.logo, size: e.target.value as "sm" | "md" | "lg" },
+                  })
+                }
+                className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+              >
+                <option value="sm">Small</option>
+                <option value="md">Medium (Recommended)</option>
+                <option value="lg">Large</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Logo Position</label>
+              <select
+                value={config.logo.position}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    logo: { ...config.logo, position: e.target.value as "left" | "center" },
+                  })
+                }
+                className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+              >
+                <option value="left">Left</option>
+                <option value="center">Center</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Logo Typography</label>
+              <select
+                value={config.logo.typography || "outfit"}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    logo: {
+                      ...config.logo,
+                      typography: e.target.value as "outfit" | "display" | "editorial" | "mono",
+                    },
+                  })
+                }
+                className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+              >
+                <option value="outfit">Architectural Geometric (Outfit)</option>
+                <option value="display">Modern Sans (Plus Jakarta)</option>
+                <option value="editorial">Futuristic Wide Tracking</option>
+                <option value="mono">Technical Monospace</option>
+              </select>
             </div>
           </div>
 
-          <label className="inline-flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={config.logo.visible}
-              onChange={(e) =>
-                setConfig({ ...config, logo: { ...config.logo, visible: e.target.checked } })
-              }
-            />
-            <span>Show Navbar Logo</span>
-          </label>
+          <div className="flex flex-wrap items-center gap-6 pt-1 text-sm">
+            <label className="inline-flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={config.logo.visible}
+                onChange={(e) =>
+                  setConfig({ ...config, logo: { ...config.logo, visible: e.target.checked } })
+                }
+              />
+              <span>Show Navbar Logo</span>
+            </label>
+            <label className="inline-flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={config.logo.enable3D !== false}
+                onChange={(e) =>
+                  setConfig({ ...config, logo: { ...config.logo, enable3D: e.target.checked } })
+                }
+              />
+              <span>Enable 3D Logo Depth &amp; Tilt</span>
+            </label>
+            <label className="inline-flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={config.logo.enableAnimation !== false}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    logo: { ...config.logo, enableAnimation: e.target.checked },
+                  })
+                }
+              />
+              <span>Enable Subtle Floating &amp; Sheen</span>
+            </label>
+          </div>
 
           <div className="flex justify-end">
             <button
@@ -757,6 +1665,17 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
               />
             </div>
           </div>
+
+          <label className="inline-flex items-center gap-2 text-sm pt-1">
+            <input
+              type="checkbox"
+              checked={config.design.floating !== false}
+              onChange={(e) =>
+                setConfig({ ...config, design: { ...config.design, floating: e.target.checked } })
+              }
+            />
+            <span>Floating Glass Container Mode (Detached rounded bar)</span>
+          </label>
 
           <div className="flex justify-end">
             <button
@@ -1074,14 +1993,14 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
         </form>
       )}
 
-      {/* 3D NAVBAR SETTINGS */}
+      {/* 3D NAVBAR & ANIMATION SETTINGS */}
       {subTab === "threeD" && (
         <form
           onSubmit={handleSaveNavbarSettings}
           className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-6 space-y-5"
         >
-          <h2 className="font-display text-lg font-bold">3D Navbar Backdrop Settings</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+          <h2 className="font-display text-lg font-bold">3D Navbar &amp; Animation Controls</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
             <label className="inline-flex items-center gap-2">
               <input
                 type="checkbox"
@@ -1090,7 +2009,20 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
                   setConfig({ ...config, threeD: { ...config.threeD, enabled: e.target.checked } })
                 }
               />
-              <span>Enable 3D Navbar Effects</span>
+              <span>Enable 3D Effects</span>
+            </label>
+            <label className="inline-flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={config.threeD.floatingContainer !== false}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    threeD: { ...config.threeD, floatingContainer: e.target.checked },
+                  })
+                }
+              />
+              <span>Floating Navbar Motion</span>
             </label>
             <label className="inline-flex items-center gap-2">
               <input
@@ -1103,7 +2035,7 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
                   })
                 }
               />
-              <span>Background Motion</span>
+              <span>Background 3D Motion</span>
             </label>
             <label className="inline-flex items-center gap-2">
               <input
@@ -1118,6 +2050,50 @@ export default function AdminNavbarPanel({ onNotify, onDataChanged }: Props) {
               />
               <span>Show 3D Particles</span>
             </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Link Hover Effect</label>
+              <select
+                value={config.threeD.hoverEffects || "tilt"}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    threeD: {
+                      ...config.threeD,
+                      hoverEffects: e.target.value as "tilt" | "glow" | "magnetic" | "none",
+                    },
+                  })
+                }
+                className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+              >
+                <option value="tilt">3D Perspective Tilt + Glow</option>
+                <option value="magnetic">Magnetic Hover Lift</option>
+                <option value="glow">Soft Luminous Glow</option>
+                <option value="none">Minimal (Color Only)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Active Indicator Style</label>
+              <select
+                value={config.threeD.activeIndicator || "underline"}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    threeD: {
+                      ...config.threeD,
+                      activeIndicator: e.target.value as "underline" | "pill3d" | "glow",
+                    },
+                  })
+                }
+                className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
+              >
+                <option value="underline">Sliding Gradient Underline</option>
+                <option value="pill3d">Elevated Glass 3D Plate</option>
+                <option value="glow">Soft Ambient Under-Glow</option>
+              </select>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">

@@ -71,8 +71,8 @@ function renderActionButton(label, url, variant, resumeFileName) {
 
   const classes =
     variant === "primary"
-      ? "inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 shadow-lg shadow-indigo-500/25 transition-all whitespace-nowrap shrink-0"
-      : "inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-sm border border-slate-300 dark:border-slate-700 bg-white/85 dark:bg-slate-900/75 text-slate-800 dark:text-slate-100 hover:border-indigo-500 transition-all whitespace-nowrap shrink-0";
+      ? "w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 sm:py-3.5 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 shadow-lg shadow-indigo-500/25 transition-all whitespace-nowrap shrink-0"
+      : "w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 sm:py-3.5 rounded-xl font-semibold text-sm border border-slate-300 dark:border-slate-700 bg-white/85 dark:bg-slate-900/75 text-slate-800 dark:text-slate-100 hover:border-indigo-500 transition-all whitespace-nowrap shrink-0";
 
   const Icon = variant === "primary" ? ArrowRight : MessageSquare;
 
@@ -167,9 +167,9 @@ export default function Hero() {
   const secondaryUrl = hero?.secondaryCtaUrl || "/contact";
 
   return (
-    <main className="relative z-10 pt-16 text-slate-900 dark:text-slate-100">
+    <main className="relative z-10 pt-20 sm:pt-24 text-slate-900 dark:text-slate-100">
       {previewDraftMode && (
-        <div className="sticky top-16 z-30 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-2">
+        <div className="sticky top-20 sm:top-24 z-30 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-2">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/50 bg-amber-50/95 dark:bg-amber-950/90 px-4 py-2.5 text-xs sm:text-sm text-amber-900 dark:text-amber-200 shadow-lg backdrop-blur-md">
             <span className="font-medium">
               Draft Preview Active — viewing unpublished site settings before publishing live.
@@ -196,6 +196,7 @@ export default function Hero() {
 
       {/* 3D Animated Hero Section — Shares unified Three.js scene with Navbar */}
       <section
+        id="home"
         className={`${getSectionVisibilityClass(
           sections?.hero
         )} flex items-center relative px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-14`}
@@ -206,7 +207,7 @@ export default function Hero() {
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45 }}
-            className="lg:col-span-6 space-y-6"
+            className="lg:col-span-6 min-w-0 space-y-5 sm:space-y-6"
           >
             <div className="space-y-2">
               <p className="text-sm font-semibold text-indigo-600 dark:text-sky-400">
@@ -232,7 +233,7 @@ export default function Hero() {
               </div>
             </div>
 
-            <h1 className="font-display text-4xl sm:text-5xl xl:text-[3.4rem] font-bold leading-[1.08] tracking-tight text-balance">
+            <h1 className="font-display text-[1.95rem] min-[375px]:text-[2.15rem] sm:text-5xl xl:text-[3.4rem] font-bold leading-[1.1] tracking-tight text-balance">
               <SparklesText
                 text={
                   hero?.headline ||
@@ -241,10 +242,10 @@ export default function Hero() {
               />
             </h1>
 
-            <div className="inline-flex items-center gap-3 px-4 py-2.5 rounded-xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="inline-flex max-w-full overflow-hidden items-center gap-2.5 sm:gap-3 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-800 shadow-sm">
               <Layers className="w-4 h-4 text-indigo-600 dark:text-sky-400 shrink-0" />
               <FlipWords
-                className="text-base sm:text-lg text-indigo-600 dark:text-sky-400 font-semibold"
+                className="text-sm min-[375px]:text-base sm:text-lg text-indigo-600 dark:text-sky-400 font-semibold truncate"
                 words={words}
               />
             </div>
@@ -275,7 +276,7 @@ export default function Hero() {
             )}
 
             {/* Primary & Secondary CTAs */}
-            <div className="flex flex-wrap items-center gap-4 pt-2">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 pt-2">
               {renderActionButton(primaryLabel, primaryUrl, "primary", resume?.fileName)}
               {renderActionButton(secondaryLabel, secondaryUrl, "secondary", resume?.fileName)}
             </div>
@@ -286,7 +287,7 @@ export default function Hero() {
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5, delay: 0.1 }}
-            className="lg:col-span-6 space-y-3"
+            className="lg:col-span-6 min-w-0 space-y-3"
           >
             {enable3D && (
               <div className="flex items-center justify-end gap-1.5">
@@ -322,7 +323,7 @@ export default function Hero() {
             {heroRightMode === "3d" && enable3D ? (
               <div
                 aria-label="Interactive 3D focal viewport"
-                className="relative h-[300px] sm:h-[360px] lg:h-[430px] rounded-2xl border border-slate-200/40 dark:border-slate-800/40 bg-transparent pointer-events-none flex items-end justify-between p-4"
+                className="relative h-[230px] sm:h-[340px] lg:h-[430px] rounded-2xl border border-slate-200/40 dark:border-slate-800/40 bg-transparent pointer-events-none flex items-end justify-between p-3.5 sm:p-4"
               >
                 <span className="text-xs font-medium text-slate-500 dark:text-slate-400 bg-white/70 dark:bg-slate-950/60 px-2.5 py-1 rounded-md border border-slate-200/60 dark:border-slate-800/60">
                   Interactive 3D · Move cursor
@@ -360,13 +361,14 @@ export default function Hero() {
       </div>
 
       {/* Technology Meets Business Strategy Highlights */}
-      <div className={getSectionVisibilityClass(sections?.strategyHighlights)}>
+      <div id="strategy" className={getSectionVisibilityClass(sections?.strategyHighlights)}>
         <StrategyHighlightsSection />
       </div>
 
       {/* Featured Projects Strip */}
       {displayedProjects.length > 0 && (
         <section
+          id="projects"
           className={`${getSectionVisibilityClass(
             sections?.featuredProjects
           )} cms-section-compact px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto`}
@@ -460,18 +462,19 @@ export default function Hero() {
       )}
 
       {/* Services & Business Capabilities */}
-      <div className={getSectionVisibilityClass(sections?.services)}>
+      <div id="services" className={getSectionVisibilityClass(sections?.services)}>
         <ServicesSection />
       </div>
 
       {/* Client & Team Testimonials */}
-      <div className={getSectionVisibilityClass(sections?.testimonials)}>
+      <div id="testimonials" className={getSectionVisibilityClass(sections?.testimonials)}>
         <TestimonialsSection />
       </div>
 
       {/* Latest Blog & Media Posts */}
       {blogPosts.length > 0 && (
         <section
+          id="blog"
           className={`${getSectionVisibilityClass(
             sections?.latestBlog
           )} cms-section-compact px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto`}

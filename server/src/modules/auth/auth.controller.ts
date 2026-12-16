@@ -7,6 +7,7 @@ import {
   getAdminProfile,
   getSetupStatus,
   loginAdmin,
+  revokeAdminTokens,
   setupInitialAdmin,
 } from "./auth.service.js";
 
@@ -27,7 +28,8 @@ export const loginController = catchAsync(async (req: Request, res: Response) =>
 
 export const logoutController = catchAsync(async (req: Request, res: Response) => {
   if (req.admin) {
-    await recordActivity("Admin Sign Out", "Auth", req.admin.email, "Signed out");
+    await revokeAdminTokens(req.admin.sub);
+    await recordActivity("Admin Sign Out", "Auth", req.admin.email, "Signed out and revoked session tokens");
   }
   res.status(200).json(new ApiResponse(200, { loggedOut: true }, "Signed out successfully"));
 });

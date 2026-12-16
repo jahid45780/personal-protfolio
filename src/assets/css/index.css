@@ -65,11 +65,12 @@
   html {
     scroll-behavior: smooth;
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    overflow-x: clip;
   }
 
   body {
     @apply bg-background text-foreground antialiased transition-colors duration-300;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -180,10 +181,18 @@
 
 pre[class*="language-"] {
   background: #091121 !important;
-  padding: 1.25rem !important;
+  padding: 0.95rem !important;
   margin: 0 !important;
-  font-size: 0.875rem !important;
+  font-size: 0.78rem !important;
   overflow-x: auto;
+  max-width: 100%;
+}
+
+@media (min-width: 640px) {
+  pre[class*="language-"] {
+    padding: 1.25rem !important;
+    font-size: 0.875rem !important;
+  }
 }
 
 .token.comment {
@@ -231,7 +240,7 @@ pre[class*="language-"] {
 }
 
 .cms-page-main {
-  padding-top: calc(4rem + var(--sec-pt-mobile, 40px) * 0.6);
+  padding-top: calc(5.25rem + var(--sec-pt-mobile, 40px) * 0.5);
   padding-bottom: var(--sec-pb-mobile, 40px);
 }
 
@@ -247,7 +256,7 @@ pre[class*="language-"] {
   }
 
   .cms-page-main {
-    padding-top: calc(4rem + var(--sec-pt-tablet, 56px) * 0.55);
+    padding-top: calc(5.25rem + var(--sec-pt-tablet, 56px) * 0.5);
     padding-bottom: var(--sec-pb-tablet, 56px);
   }
 }
@@ -264,7 +273,84 @@ pre[class*="language-"] {
   }
 
   .cms-page-main {
-    padding-top: calc(4rem + var(--sec-pt-desktop, 72px) * 0.55);
+    padding-top: calc(5.25rem + var(--sec-pt-desktop, 72px) * 0.5);
     padding-bottom: var(--sec-pb-desktop, 72px);
   }
 }
+
+/* ==================== 3D ENTERPRISE ADMIN WORKSPACE THEME ==================== */
+.admin-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.admin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.admin-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.25);
+  border-radius: 9999px;
+}
+
+.admin-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.45);
+}
+
+/* Subtle 3D layered elevation & focus polish shared across all 15 admin panels */
+.admin-workspace-content form,
+.admin-workspace-content .admin-card-surface {
+  transition: border-color 0.2s ease, box-shadow 0.25s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.admin-workspace-content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+.admin-workspace-content textarea,
+.admin-workspace-content select {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.admin-workspace-content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):focus,
+.admin-workspace-content textarea:focus,
+.admin-workspace-content select:focus {
+  border-color: rgba(99, 102, 241, 0.72) !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
+}
+
+.admin-workspace-content button {
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, background-color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+}
+
+.admin-workspace-content button:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+/* Consistent glassmorphic panel depth across every Admin sub-panel */
+.admin-workspace-content > div > div[class*="rounded-xl"][class*="border"],
+.admin-workspace-content > div > form[class*="rounded-xl"][class*="border"],
+.admin-workspace-content > div > div[class*="rounded-2xl"][class*="border"],
+.admin-workspace-content > div > div > div[class*="rounded-xl"][class*="border"],
+.admin-workspace-content > div > div > form[class*="rounded-xl"][class*="border"] {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 10px 30px -14px rgba(15, 23, 42, 0.1);
+  backdrop-filter: blur(12px);
+}
+
+.dark .admin-workspace-content > div > div[class*="rounded-xl"][class*="border"],
+.dark .admin-workspace-content > div > form[class*="rounded-xl"][class*="border"],
+.dark .admin-workspace-content > div > div[class*="rounded-2xl"][class*="border"],
+.dark .admin-workspace-content > div > div > div[class*="rounded-xl"][class*="border"],
+.dark .admin-workspace-content > div > div > form[class*="rounded-xl"][class*="border"] {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 14px 34px -16px rgba(2, 6, 23, 0.72),
+    0 4px 16px -8px rgba(99, 102, 241, 0.14);
+  backdrop-filter: blur(14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-workspace-content button:active:not(:disabled) {
+    transform: none;
+  }
+}
+

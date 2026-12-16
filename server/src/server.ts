@@ -4,9 +4,12 @@ import { env } from "./config/env.js";
 
 async function bootstrap() {
   await connectDatabase();
-  app.listen(env.PORT, "0.0.0.0", () => {
+  const server = app.listen(env.PORT, "0.0.0.0", () => {
     console.info(`[Server] Portfolio API running on http://0.0.0.0:${env.PORT}/api/v1`);
   });
+  server.requestTimeout = 30_000;
+  server.headersTimeout = 15_000;
+  server.keepAliveTimeout = 65_000;
 }
 
 bootstrap().catch((err) => {

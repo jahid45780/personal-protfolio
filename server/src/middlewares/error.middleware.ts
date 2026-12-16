@@ -35,13 +35,13 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     } else if (e.name === "ValidationError") {
       statusCode = 400;
       message = e.message || "Database validation error";
-    } else if (e.message) {
+    } else if (!env.isProduction && e.message) {
       message = e.message;
     }
   }
 
-  if (!env.isProduction && statusCode >= 500) {
-    console.error("[API Error]", err);
+  if (statusCode >= 500) {
+    console.error("[API Error]", env.isProduction ? (err instanceof Error ? err.message : "Unhandled server error") : err);
   }
 
   res.status(statusCode).json({

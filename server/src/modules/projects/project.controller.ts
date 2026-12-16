@@ -50,7 +50,7 @@ export const listAdminProjectsController = catchAsync(async (req: Request, res: 
 });
 
 export const getProjectController = catchAsync(async (req: Request, res: Response) => {
-  const project = await getProjectById(String(req.params.id));
+  const project = await getProjectById(String(req.params.id), Boolean(req.admin));
   res.status(200).json(new ApiResponse(200, project, "Project fetched"));
 });
 

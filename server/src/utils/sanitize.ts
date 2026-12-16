@@ -7,7 +7,13 @@ export function sanitizePlainObject<T>(input: T): T {
 
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
-    if (key.startsWith("$") || key.includes(".")) {
+    if (
+      key.startsWith("$") ||
+      key.includes(".") ||
+      key === "__proto__" ||
+      key === "constructor" ||
+      key === "prototype"
+    ) {
       continue;
     }
     out[key] = sanitizePlainObject(value);

@@ -1,4 +1,3 @@
-/* eslint-disable react/no-unescaped-entities */
 import { useState } from "react";
 import { Send, MapPin, Mail, Linkedin, Github, Facebook, Globe, CheckCircle2, AlertCircle } from "lucide-react";
 import emailjs from "@emailjs/browser";
@@ -122,11 +121,11 @@ export default function Contact() {
                 <div className="w-11 h-11 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-sky-400 flex items-center justify-center shrink-0">
                   <Mail className="w-5 h-5" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h2 className="text-sm font-semibold">Email</h2>
                   <a
                     href={`mailto:${contactEmail}`}
-                    className="text-sm text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-white transition"
+                    className="text-sm text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-white transition break-all sm:break-normal"
                   >
                     {contactEmail}
                   </a>
@@ -168,7 +167,7 @@ export default function Contact() {
           </div>
 
           {/* RIGHT SIDE FORM */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/85 dark:bg-slate-900/70 p-6 sm:p-8 shadow-lg">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/85 dark:bg-slate-900/70 p-5 sm:p-8 shadow-lg">
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
                 <label className="block text-xs font-semibold mb-1.5 text-slate-700 dark:text-slate-300">
@@ -182,7 +181,7 @@ export default function Contact() {
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
                   }
-                  className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-indigo-500 transition"
+                  className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 text-base sm:text-sm focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
 
@@ -198,7 +197,7 @@ export default function Contact() {
                   onChange={(e) =>
                     setFormData({ ...formData, email: e.target.value })
                   }
-                  className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-indigo-500 transition"
+                  className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 text-base sm:text-sm focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
 
@@ -213,7 +212,7 @@ export default function Contact() {
                   onChange={(e) =>
                     setFormData({ ...formData, subject: e.target.value })
                   }
-                  className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-indigo-500 transition"
+                  className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 text-base sm:text-sm focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
 
@@ -229,14 +228,14 @@ export default function Contact() {
                   onChange={(e) =>
                     setFormData({ ...formData, message: e.target.value })
                   }
-                  className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-indigo-500 transition"
+                  className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 text-base sm:text-sm focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all disabled:opacity-60"
+                className="w-full min-h-[48px] bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all disabled:opacity-60"
               >
                 <span>
                   {loading

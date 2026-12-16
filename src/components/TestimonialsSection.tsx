@@ -19,7 +19,7 @@ export default function TestimonialsSection() {
         </h2>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible">
         {approved.map((item, idx) => (
           <motion.blockquote
             key={item._id}
@@ -27,7 +27,7 @@ export default function TestimonialsSection() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.35, delay: idx * 0.08 }}
-            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 p-6 flex flex-col justify-between gap-6"
+            className="shrink-0 w-[84vw] max-w-[340px] md:w-auto md:max-w-none snap-center rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 p-5 sm:p-6 flex flex-col justify-between gap-5 sm:gap-6"
           >
             <div className="space-y-4">
               <div className="flex items-center justify-between">

@@ -605,7 +605,7 @@ export default function BlogPage() {
 
           {/* Search, Content Type, Featured & Sort Bar */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-900/80 border border-slate-300/60 dark:border-slate-800">
+            <div className="w-full sm:w-auto grid grid-cols-2 min-[460px]:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-900/80 border border-slate-300/60 dark:border-slate-800">
               {(
                 [
                   { id: "all", label: "All Formats", Icon: Images },
@@ -618,7 +618,7 @@ export default function BlogPage() {
                   key={id}
                   type="button"
                   onClick={() => setContentType(id)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                  className={`min-h-[40px] inline-flex items-center justify-center sm:justify-start gap-1.5 px-3 sm:px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
                     contentType === id
                       ? "bg-white dark:bg-indigo-600 text-slate-900 dark:text-white shadow-sm"
                       : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
@@ -634,7 +634,7 @@ export default function BlogPage() {
               <button
                 type="button"
                 onClick={() => setFeaturedOnly((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border transition-colors ${
+                className={`min-h-[42px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${
                   featuredOnly
                     ? "bg-amber-500/15 border-amber-500/50 text-amber-600 dark:text-amber-300"
                     : "border-slate-200 dark:border-slate-800 bg-white/85 dark:bg-slate-900/75 text-slate-600 dark:text-slate-300"
@@ -648,21 +648,21 @@ export default function BlogPage() {
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortMode)}
                 aria-label="Sort posts"
-                className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-indigo-500"
+                className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-indigo-500"
               >
                 <option value="newest">Newest First</option>
                 <option value="oldest">Oldest First</option>
                 <option value="views">Most Viewed</option>
               </select>
 
-              <div className="relative flex-1 sm:w-64">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <div className="relative flex-1 min-w-[180px] sm:w-64">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search title, tags..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-indigo-500"
+                  className="w-full min-h-[42px] pl-10 pr-4 py-2 rounded-xl text-base sm:text-sm bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-indigo-500"
                 />
               </div>
             </div>

@@ -180,21 +180,128 @@ export interface NavLinkItem {
   id: string;
   label: string;
   href: string;
+  icon?: string;
   isExternal: boolean;
   enabled: boolean;
   order: number;
   children?: NavDropdownItem[];
 }
 
+export interface MobileNavItem {
+  id: string;
+  label: string;
+  href: string;
+  icon: string;
+  isExternal: boolean;
+  enabled: boolean;
+  order: number;
+}
+
+export interface NavigationConfigData {
+  desktop: NavbarConfigData & { enabled?: boolean };
+  mobileBottom: {
+    enabled: boolean;
+    items: MobileNavItem[];
+    maxItems: number;
+    activeItemOverride: string;
+    backgroundColor: string;
+    lightBackgroundColor: string;
+    transparency: number;
+    blurIntensity: number;
+    borderColor: string;
+    borderGlow: boolean;
+    activeColor: string;
+    animation: "spring" | "slide" | "glow" | "none";
+    iconSize: "sm" | "md" | "lg";
+    showLabels: boolean;
+    height: number;
+    bottomSpacing: number;
+    safeAreaEnabled: boolean;
+  };
+  breakpoints: {
+    desktopMinWidth: number;
+    mobileMaxWidth: number;
+    tabletBehavior: "top-compact" | "top-full" | "bottom-nav";
+    bottomNavVisibility: "mobile-only" | "mobile-and-tablet" | "hidden";
+  };
+}
+
+export interface LoadingScreenConfig {
+  enabled: boolean;
+  displayPolicy: "first-visit" | "every-session" | "every-visit" | "disabled";
+  logoText: string;
+  logoImageUrl: string;
+  brandName: string;
+  welcomeText: string;
+  backgroundColor: string;
+  primaryAccentColor: string;
+  secondaryAccentColor: string;
+  enable3DAnimation: boolean;
+  enableParticles: boolean;
+  animationSpeed: number;
+  animationIntensity: number;
+  showProgressIndicator: boolean;
+  showPercentage: boolean;
+  minDisplayDurationMs: number;
+  maxLoadingTimeoutMs: number;
+  exitTransition: "fade-scale" | "curtain-up" | "dissolve";
+  mobileQuality: "auto" | "low" | "medium" | "high";
+  reducedMotionBehavior: "skip" | "minimal-fade";
+}
+
+export interface AppearanceConfig {
+  defaultTheme: "dark" | "light";
+  accentColor: string;
+  secondaryAccentColor: string;
+  animationsEnabled: boolean;
+  mobile3DQuality: "auto" | "low" | "medium" | "high";
+  mobileParticlesEnabled: boolean;
+  glassBlurIntensity: number;
+  reducedMotionFallback: "static" | "css-gradient";
+}
+
+export interface ResponsiveSettingsConfig {
+  mobileMaxWidth: number;
+  tabletMaxWidth: number;
+  desktopMinWidth: number;
+  tabletNavMode: "top-compact" | "top-full" | "bottom-nav";
+  bottomNavEnabled: boolean;
+  safeAreaPaddingEnabled: boolean;
+  mobileHeroCompact: boolean;
+  touchTargetMinPx: number;
+}
+
+export interface PublicAiAgentConfig {
+  enabled: boolean;
+  floatingButtonEnabled: boolean;
+  showOnHomepageOnly: boolean;
+  agentName: string;
+  agentRole: string;
+  description: string;
+  avatarStyle: "orb" | "bot" | "sparkles" | "initials";
+  avatarUrl: string;
+  welcomeMessage: string;
+  availabilityStatus: "online" | "busy" | "offline";
+  availabilityLabel: string;
+  suggestedQuestions: string[];
+  maxHistoryMessages: number;
+  providerConfigured: boolean;
+}
+
 export interface NavbarConfigData {
   key?: string;
+  enabled?: boolean;
   logo: {
     visible: boolean;
     text: string;
+    secondaryText?: string;
     imageUrl: string;
     link: string;
     size: "sm" | "md" | "lg";
     position: "left" | "center";
+    typography?: "outfit" | "display" | "editorial" | "mono";
+    enable3D?: boolean;
+    enableAnimation?: boolean;
   };
   links: NavLinkItem[];
   design: {
@@ -212,6 +319,7 @@ export interface NavbarConfigData {
     linkSpacing: number;
     borderRadius: number;
     shadow: "none" | "sm" | "md" | "lg";
+    floating?: boolean;
   };
   responsive: {
     mobileMenuEnabled: boolean;
@@ -249,6 +357,9 @@ export interface NavbarConfigData {
     blurIntensity: number;
     opacity: number;
     speed: number;
+    hoverEffects?: "tilt" | "glow" | "magnetic" | "none";
+    activeIndicator?: "underline" | "pill3d" | "glow";
+    floatingContainer?: boolean;
   };
 }
 
@@ -385,6 +496,11 @@ interface PortfolioContextValue {
   error: string | null;
   settings: SiteSettingsData | null;
   navbar: NavbarConfigData | null;
+  navigation: NavigationConfigData | null;
+  loadingScreen: LoadingScreenConfig | null;
+  appearance: AppearanceConfig | null;
+  responsiveSettings: ResponsiveSettingsConfig | null;
+  aiAgentConfig: PublicAiAgentConfig | null;
   integrations: PublicIntegrationsConfig | null;
   projects: ProjectItem[];
   skills: SkillItem[];
@@ -400,6 +516,11 @@ interface PortfolioContextValue {
   setHeroRightMode: (mode: "3d" | "code") => void;
   previewDraftMode: boolean;
   setPreviewDraftMode: (enabled: boolean) => void;
+  introComplete: boolean;
+  setIntroComplete: (done: boolean) => void;
+  loadingPreviewConfig: LoadingScreenConfig | null;
+  openLoadingPreview: (draftConfig?: LoadingScreenConfig | null) => void;
+  closeLoadingPreview: () => void;
   consentDecision: ConsentDecision;
   consentModalOpen: boolean;
   openConsentModal: () => void;
@@ -417,6 +538,11 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<SiteSettingsData | null>(null);
   const [navbar, setNavbar] = useState<NavbarConfigData | null>(null);
+  const [navigation, setNavigation] = useState<NavigationConfigData | null>(null);
+  const [loadingScreen, setLoadingScreen] = useState<LoadingScreenConfig | null>(null);
+  const [appearance, setAppearance] = useState<AppearanceConfig | null>(null);
+  const [responsiveSettings, setResponsiveSettings] = useState<ResponsiveSettingsConfig | null>(null);
+  const [aiAgentConfig, setAiAgentConfig] = useState<PublicAiAgentConfig | null>(null);
   const [integrations, setIntegrations] = useState<PublicIntegrationsConfig | null>(null);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [skills, setSkills] = useState<SkillItem[]>([]);
@@ -431,6 +557,8 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
   const [heroRightMode, setHeroRightMode] = useState<"3d" | "code">("3d");
   const [previewDraftMode, setPreviewDraftModeState] = useState(false);
+  const [introComplete, setIntroComplete] = useState(false);
+  const [loadingPreviewConfig, setLoadingPreviewConfig] = useState<LoadingScreenConfig | null>(null);
   const [consentDecision, setConsentDecision] = useState<ConsentDecision>(() => getStoredConsent());
   const [consentModalOpen, setConsentModalOpen] = useState(false);
 
@@ -445,6 +573,11 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         const [
           settingsRes,
           navbarRes,
+          navigationRes,
+          loadingScreenRes,
+          appearanceRes,
+          responsiveRes,
+          aiAgentRes,
           integrationsRes,
           projectsRes,
           skillsRes,
@@ -459,6 +592,11 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         ] = await Promise.all([
           api.get<SiteSettingsData>(settingsEndpoint),
           api.get<NavbarConfigData>("/navbar"),
+          api.get<NavigationConfigData>("/navigation").catch(() => ({ data: null })),
+          api.get<LoadingScreenConfig>("/loading-screen").catch(() => ({ data: null })),
+          api.get<AppearanceConfig>("/appearance").catch(() => ({ data: null })),
+          api.get<ResponsiveSettingsConfig>("/responsive-settings").catch(() => ({ data: null })),
+          api.get<PublicAiAgentConfig>("/ai-agent/config").catch(() => ({ data: null })),
           api.get<PublicIntegrationsConfig>("/integrations/public"),
           api.get<ProjectItem[]>("/projects?limit=100"),
           api.get<SkillItem[]>("/skills?limit=100"),
@@ -474,6 +612,11 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
         setSettings(settingsRes.data);
         setNavbar(navbarRes.data);
+        if (navigationRes.data) setNavigation(navigationRes.data);
+        if (loadingScreenRes.data) setLoadingScreen(loadingScreenRes.data);
+        if (appearanceRes.data) setAppearance(appearanceRes.data);
+        if (responsiveRes.data) setResponsiveSettings(responsiveRes.data);
+        if (aiAgentRes.data) setAiAgentConfig(aiAgentRes.data);
         setIntegrations(integrationsRes.data);
         setProjects(projectsRes.data);
         setSkills(skillsRes.data);
@@ -557,6 +700,17 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const openConsentModal = useCallback(() => setConsentModalOpen(true), []);
   const closeConsentModal = useCallback(() => setConsentModalOpen(false), []);
 
+  const openLoadingPreview = useCallback(
+    (draftConfig?: LoadingScreenConfig | null) => {
+      setLoadingPreviewConfig(draftConfig || loadingScreen);
+    },
+    [loadingScreen]
+  );
+
+  const closeLoadingPreview = useCallback(() => {
+    setLoadingPreviewConfig(null);
+  }, []);
+
   const trackRouteView = useCallback((route: string) => {
     if (route.startsWith("/admin")) return;
     api.post("/analytics/track", { route }).catch(() => {});
@@ -570,6 +724,11 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         error,
         settings,
         navbar,
+        navigation,
+        loadingScreen,
+        appearance,
+        responsiveSettings,
+        aiAgentConfig,
         integrations,
         projects,
         skills,
@@ -585,6 +744,11 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         setHeroRightMode,
         previewDraftMode,
         setPreviewDraftMode,
+        introComplete,
+        setIntroComplete,
+        loadingPreviewConfig,
+        openLoadingPreview,
+        closeLoadingPreview,
         consentDecision,
         consentModalOpen,
         openConsentModal,

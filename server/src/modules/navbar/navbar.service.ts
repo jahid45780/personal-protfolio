@@ -7,38 +7,44 @@ import { NavbarConfigModel } from "./navbar.model.js";
 
 export const DEFAULT_NAVBAR_CONFIG: NavbarConfigData = {
   key: "primary",
+  enabled: true,
   logo: {
     visible: true,
-    text: "Jahid Hossain",
+    text: "JAHID",
+    secondaryText: "HOSSAIN",
     imageUrl: "",
     link: "/",
     size: "md",
     position: "left",
+    typography: "outfit",
+    enable3D: true,
+    enableAnimation: true,
   },
   links: [
-    { id: "nav-home", label: "Home", href: "/", isExternal: false, enabled: true, order: 1, children: [] },
-    { id: "nav-skills", label: "Skills", href: "/skills", isExternal: false, enabled: true, order: 2, children: [] },
-    { id: "nav-experience", label: "Experience", href: "/experience", isExternal: false, enabled: true, order: 3, children: [] },
-    { id: "nav-education", label: "Education", href: "/education", isExternal: false, enabled: true, order: 4, children: [] },
-    { id: "nav-projects", label: "Projects", href: "/projects", isExternal: false, enabled: true, order: 5, children: [] },
-    { id: "nav-blog", label: "Blog", href: "/blog", isExternal: false, enabled: true, order: 6, children: [] },
-    { id: "nav-contact", label: "Contact", href: "/contact", isExternal: false, enabled: true, order: 7, children: [] },
+    { id: "nav-home", label: "Home", href: "/", icon: "Home", isExternal: false, enabled: true, order: 1, children: [] },
+    { id: "nav-skills", label: "Skills", href: "/skills", icon: "Code2", isExternal: false, enabled: true, order: 2, children: [] },
+    { id: "nav-experience", label: "Experience", href: "/experience", icon: "Briefcase", isExternal: false, enabled: true, order: 3, children: [] },
+    { id: "nav-education", label: "Education", href: "/education", icon: "GraduationCap", isExternal: false, enabled: true, order: 4, children: [] },
+    { id: "nav-projects", label: "Projects", href: "/projects", icon: "FolderGit2", isExternal: false, enabled: true, order: 5, children: [] },
+    { id: "nav-blog", label: "Blog", href: "/blog", icon: "FileText", isExternal: false, enabled: true, order: 6, children: [] },
+    { id: "nav-contact", label: "Contact", href: "/contact", icon: "Mail", isExternal: false, enabled: true, order: 7, children: [] },
   ],
   design: {
     backgroundColor: "#070912",
-    backgroundOpacity: 0.72,
-    blurIntensity: 14,
-    height: 64,
+    backgroundOpacity: 0.74,
+    blurIntensity: 16,
+    height: 68,
     paddingX: 24,
     borderStyle: "hairline",
-    borderColor: "rgba(148, 163, 184, 0.16)",
+    borderColor: "rgba(148, 163, 184, 0.18)",
     textColor: "#cbd5e1",
-    hoverColor: "#38bdf8",
-    activeColor: "#60a5fa",
+    hoverColor: "#818cf8",
+    activeColor: "#6366f1",
     fontSize: 14,
     linkSpacing: 24,
-    borderRadius: 0,
-    shadow: "sm",
+    borderRadius: 18,
+    shadow: "md",
+    floating: true,
   },
   responsive: {
     mobileMenuEnabled: true,
@@ -54,15 +60,15 @@ export const DEFAULT_NAVBAR_CONFIG: NavbarConfigData = {
     scrollBackground: true,
     activeHighlight: true,
     smoothScroll: true,
-    scrollOffset: 72,
+    scrollOffset: 84,
     closeOnNavigate: true,
-    animation: "fade",
+    animation: "slide",
   },
   theme: {
     darkBackground: "#070912",
     darkTextColor: "#e2e8f0",
-    darkBorderColor: "rgba(148, 163, 184, 0.16)",
-    darkAccentEffect: "#38bdf8",
+    darkBorderColor: "rgba(148, 163, 184, 0.18)",
+    darkAccentEffect: "#818cf8",
     lightBackground: "#ffffff",
     lightTextColor: "#0f172a",
     lightBorderColor: "rgba(15, 23, 42, 0.1)",
@@ -73,9 +79,12 @@ export const DEFAULT_NAVBAR_CONFIG: NavbarConfigData = {
     backgroundAnimation: true,
     particlesVisible: true,
     intensity: 1,
-    blurIntensity: 12,
+    blurIntensity: 14,
     opacity: 0.72,
     speed: 1,
+    hoverEffects: "tilt",
+    activeIndicator: "underline",
+    floatingContainer: true,
   },
 };
 
@@ -85,16 +94,29 @@ export const navbarRepo = new Repository<Record<string, unknown>>(
   [DEFAULT_NAVBAR_CONFIG as unknown as Record<string, unknown>]
 );
 
+function withDefaults(raw: NavbarConfigData & { _id?: string; updatedAt?: string }) {
+  return {
+    ...raw,
+    enabled: raw.enabled ?? true,
+    logo: { ...DEFAULT_NAVBAR_CONFIG.logo, ...(raw.logo || {}) },
+    design: { ...DEFAULT_NAVBAR_CONFIG.design, ...(raw.design || {}) },
+    responsive: { ...DEFAULT_NAVBAR_CONFIG.responsive, ...(raw.responsive || {}) },
+    behavior: { ...DEFAULT_NAVBAR_CONFIG.behavior, ...(raw.behavior || {}) },
+    theme: { ...DEFAULT_NAVBAR_CONFIG.theme, ...(raw.theme || {}) },
+    threeD: { ...DEFAULT_NAVBAR_CONFIG.threeD, ...(raw.threeD || {}) },
+  };
+}
+
 async function getOrCreateNavbarDoc(): Promise<NavbarConfigData & { _id?: string; updatedAt?: string }> {
   const existing = await navbarRepo.findOne({ key: "primary" });
   if (existing) {
-    return existing as unknown as NavbarConfigData & { _id?: string; updatedAt?: string };
+    return withDefaults(existing as unknown as NavbarConfigData & { _id?: string; updatedAt?: string });
   }
   const created = await navbarRepo.upsertOne(
     { key: "primary" },
     DEFAULT_NAVBAR_CONFIG as unknown as Record<string, unknown>
   );
-  return created as unknown as NavbarConfigData & { _id?: string; updatedAt?: string };
+  return withDefaults(created as unknown as NavbarConfigData & { _id?: string; updatedAt?: string });
 }
 
 export async function getPublicNavbar() {
@@ -131,6 +153,8 @@ export async function updateNavbarSettings(
   const current = await getOrCreateNavbarDoc();
   const next: NavbarConfigData = {
     key: "primary",
+    enabled:
+      payload.enabled !== undefined ? Boolean(payload.enabled) : current.enabled ?? true,
     logo: payload.logo
       ? { ...current.logo, ...(payload.logo as Record<string, unknown>) }
       : current.logo,
@@ -175,6 +199,7 @@ export async function addNavLink(
     id: `nav-${crypto.randomBytes(4).toString("hex")}`,
     label: payload.label,
     href: payload.href,
+    icon: payload.icon || "Compass",
     isExternal: Boolean(payload.isExternal),
     enabled: payload.enabled !== false,
     order: nextOrder,

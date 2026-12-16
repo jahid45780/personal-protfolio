@@ -57,13 +57,13 @@ const ProjectShowcase = () => {
 
         {/* Filter & Search Bar */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 mb-7 sm:mb-8">
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-900/80 border border-slate-300/60 dark:border-slate-800">
+          <div className="w-full sm:w-auto grid grid-cols-2 min-[400px]:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-900/80 border border-slate-300/60 dark:border-slate-800">
             {["all", "frontend", "backend", "fullstack"].map((item) => (
               <button
                 key={item}
                 type="button"
                 onClick={() => setFilter(item)}
-                className={`px-4 py-2 rounded-lg text-xs font-semibold capitalize transition-colors whitespace-nowrap ${
+                className={`min-h-[40px] px-3 sm:px-4 py-2 rounded-lg text-xs font-semibold capitalize transition-colors whitespace-nowrap ${
                   filter === item
                     ? "bg-white dark:bg-indigo-600 text-slate-900 dark:text-white shadow-sm"
                     : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
@@ -82,7 +82,7 @@ const ProjectShowcase = () => {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search projects or tags..."
               aria-label="Search projects"
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-indigo-500"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl text-base sm:text-sm bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-indigo-500"
             />
           </div>
         </div>
@@ -146,17 +146,17 @@ const ProjectShowcase = () => {
                 </button>
 
                 {/* Content */}
-                <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-5">
+                <div className="lg:col-span-7 p-5 sm:p-8 flex flex-col justify-between gap-5">
                   <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
+                    <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
+                      <div className="min-w-0">
                         <p className="text-xs font-medium text-indigo-600 dark:text-sky-400">
                           {project.type === "frontend" && "Frontend Project"}
                           {project.type === "backend" && "Backend API"}
                           {project.type === "fullstack" && "Fullstack Project"}
                           {project.featured ? " · Featured" : ""}
                         </p>
-                        <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white mt-1">
+                        <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mt-1">
                           {project.title}
                         </h2>
                       </div>
@@ -168,7 +168,7 @@ const ProjectShowcase = () => {
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label={`${project.title} GitHub repository`}
-                            className="w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-sky-400 transition-colors"
+                            className="w-10 h-10 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-sky-400 transition-colors"
                           >
                             <Github className="w-4 h-4" />
                           </a>
@@ -179,7 +179,7 @@ const ProjectShowcase = () => {
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label={`${project.title} server repository`}
-                            className="w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-sky-400 transition-colors"
+                            className="w-10 h-10 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-sky-400 transition-colors"
                           >
                             <Server className="w-4 h-4" />
                           </a>
@@ -190,7 +190,7 @@ const ProjectShowcase = () => {
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label={`${project.title} live demo`}
-                            className="w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-sky-400 transition-colors"
+                            className="w-10 h-10 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-sky-400 transition-colors"
                           >
                             <ExternalLink className="w-4 h-4" />
                           </a>
@@ -226,11 +226,11 @@ const ProjectShowcase = () => {
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between pt-3 border-t border-slate-200/70 dark:border-slate-800/70">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-800/70">
                     <button
                       type="button"
                       onClick={() => openProjectModal(project)}
-                      className="text-xs font-semibold text-indigo-600 dark:text-sky-400 hover:underline"
+                      className="min-h-[36px] text-xs font-semibold text-indigo-600 dark:text-sky-400 hover:underline"
                     >
                       Inspect Case Study &amp; Details
                     </button>
@@ -256,11 +256,11 @@ const ProjectShowcase = () => {
       {/* Case Study Lightbox Modal */}
       {selectedProject && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
           onClick={() => setSelectedProject(null)}
         >
           <div
-            className="max-w-3xl w-full max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-6"
+            className="max-w-3xl w-full max-h-[88dvh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-8 space-y-5 sm:space-y-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">

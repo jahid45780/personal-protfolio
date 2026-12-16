@@ -38,6 +38,7 @@ export const dropdownItemSchema = z.object({
 export const createNavLinkSchema = z.object({
   label: z.string().trim().min(1, "Label is required").max(40),
   href: safeLinkUrl,
+  icon: z.string().trim().max(40).optional().default("Compass"),
   isExternal: z.boolean().default(false),
   enabled: z.boolean().default(true),
   order: z.coerce.number().int().min(0).max(500).optional(),
@@ -51,14 +52,19 @@ export const reorderNavLinksSchema = z.object({
 });
 
 export const updateNavbarSettingsSchema = z.object({
+  enabled: z.boolean().optional(),
   logo: z
     .object({
       visible: z.boolean().optional(),
       text: z.string().trim().min(1).max(60).optional(),
+      secondaryText: z.string().trim().max(60).optional(),
       imageUrl: safeOptionalUrl.optional(),
       link: safeLinkUrl.optional(),
       size: z.enum(["sm", "md", "lg"]).optional(),
       position: z.enum(["left", "center"]).optional(),
+      typography: z.enum(["outfit", "display", "editorial", "mono"]).optional(),
+      enable3D: z.boolean().optional(),
+      enableAnimation: z.boolean().optional(),
     })
     .optional(),
   design: z
@@ -77,6 +83,7 @@ export const updateNavbarSettingsSchema = z.object({
       linkSpacing: z.coerce.number().min(8).max(48).optional(),
       borderRadius: z.coerce.number().min(0).max(32).optional(),
       shadow: z.enum(["none", "sm", "md", "lg"]).optional(),
+      floating: z.boolean().optional(),
     })
     .optional(),
   responsive: z
@@ -122,6 +129,9 @@ export const updateNavbarSettingsSchema = z.object({
       blurIntensity: z.coerce.number().min(0).max(32).optional(),
       opacity: z.coerce.number().min(0.05).max(1).optional(),
       speed: z.coerce.number().min(0.1).max(2.5).optional(),
+      hoverEffects: z.enum(["tilt", "glow", "magnetic", "none"]).optional(),
+      activeIndicator: z.enum(["underline", "pill3d", "glow"]).optional(),
+      floatingContainer: z.boolean().optional(),
     })
     .optional(),
 });

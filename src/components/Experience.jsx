@@ -73,10 +73,10 @@ const ExperienceCard = ({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.2 }}
       transition={{ duration: 0.35 }}
-      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/85 dark:bg-slate-900/65 p-6 sm:p-7 flex flex-col justify-between gap-4 hover:border-indigo-500/60 transition-colors"
+      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/85 dark:bg-slate-900/65 p-5 sm:p-7 flex flex-col justify-between gap-4 hover:border-indigo-500/60 transition-colors"
     >
       <div className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-sky-400 flex items-center justify-center shrink-0">
               <Icon className="w-5 h-5" />
@@ -88,7 +88,7 @@ const ExperienceCard = ({
             ) : null}
           </div>
           {(dateDisplay || employmentType) && (
-            <div className="text-right">
+            <div className="text-left sm:text-right">
               {dateDisplay ? (
                 <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 block">
                   {dateDisplay}

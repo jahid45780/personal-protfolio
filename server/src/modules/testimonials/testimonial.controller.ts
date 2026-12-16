@@ -9,7 +9,7 @@ import {
 } from "./testimonial.service.js";
 
 export const listTestimonialsController = catchAsync(async (req: Request, res: Response) => {
-  const result = await listTestimonials(Boolean(req.admin) || req.query.all === "true");
+  const result = await listTestimonials(Boolean(req.admin));
   res.status(200).json(new ApiResponse(200, result.items, "Testimonials fetched"));
 });
 

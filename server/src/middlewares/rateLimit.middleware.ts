@@ -2,7 +2,8 @@ import rateLimit from "express-rate-limit";
 
 export const apiRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 400,
+  max: 600,
+  skip: (req) => req.method === "GET" || req.method === "HEAD",
   standardHeaders: true,
   legacyHeaders: false,
   message: {
