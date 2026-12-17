@@ -353,11 +353,3 @@ npm run server:build
 ```
 
 ---
-
-## 18. License & Credits
-
-- **Author & Portfolio Owner**: MD Jahid Hossain (Dhaka, Bangladesh)
-- **GitHub**: https://github.com/jahid45780
-- **LinkedIn**: https://www.linkedin.com/in/md-jahid-91589a295
-- **Portfolio**: https://mdjahid-hossaion.vercel.app
-- **License**: No OSI `LICENSE` file is bundled in this repository; all portfolio content, branding, and custom source code remain copyright © MD Jahid Hossain unless a license file is added.
