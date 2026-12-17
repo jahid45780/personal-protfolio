@@ -30,23 +30,22 @@ export interface AiProviderAdapter {
   generate(input: ProviderGenerateInput): Promise<ProviderGenerateResult>;
 }
 
-const DEPRECATED_GEMINI_MODELS = new Set([
-  "gemini-1.5-flash",
-  "gemini-1.5-pro",
-  "gemini-pro",
-  "gemini-2.0-flash",
-  "gemini-2.0-pro",
-  "gemini-2.0-flash-thinking",
-]);
-
-const FREE_GEMINI_DEFAULT_MODEL = "gemini-4-hydrogen";
+const FREE_GEMINI_DEFAULT_MODEL = "gemini-3.8-flash";
 
 function resolveSafeGeminiModel(requested: string): string {
   const clean = (requested || "").trim();
-  if (!clean || DEPRECATED_GEMINI_MODELS.has(clean.toLowerCase())) {
+  if (!clean || clean === "gemini-4-hydrogen") {
     return FREE_GEMINI_DEFAULT_MODEL;
   }
   return clean;
+}
+
+function redactProviderCredential(value: string, apiKey: string): string {
+  return value
+    .replaceAll(apiKey, "[REDACTED]")
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[REDACTED]")
+    .replace(/\b(sk|gsk|sk-or)-[0-9A-Za-z_-]{16,}/g, "[REDACTED]")
+    .replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]");
 }
 
 function classifyProviderError(err: unknown): {
@@ -89,23 +88,6 @@ function classifyProviderError(err: unknown): {
   return { status: "unavailable", message: "AI provider temporarily unavailable" };
 }
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error("AI request timeout exceeded"));
-    }, timeoutMs);
-    promise
-      .then((val) => {
-        clearTimeout(timer);
-        resolve(val);
-      })
-      .catch((err) => {
-        clearTimeout(timer);
-        reject(err);
-      });
-  });
-}
-
 function formatConversationPrompt(
   turns: Array<{ role: "user" | "assistant"; content: string }>,
   userMessage: string
@@ -141,6 +123,9 @@ class GeminiFreeAdapter implements AiProviderAdapter {
       };
     }
 
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), input.timeoutMs);
+
     try {
       const ai = new GoogleGenAI({
         apiKey,
@@ -155,20 +140,18 @@ class GeminiFreeAdapter implements AiProviderAdapter {
 
       const lengthDirective = `\nKeep your reply clear, helpful, and concise (target <= ${input.maxResponseLength} characters unless the visitor explicitly asks for deeper technical detail).`;
 
-      const interaction = await withTimeout(
-        ai.interactions.create({
+      const interaction = await ai.models.generateContent({
           model,
-          input: promptInput,
-          system_instruction: `${input.systemInstruction}${lengthDirective}`,
-          generation_config: {
-            thinking_level: "low",
+          contents: promptInput,
+          config: {
+            abortSignal: controller.signal,
+            systemInstruction: `${input.systemInstruction}${lengthDirective}`,
+            maxOutputTokens: Math.max(250, Math.min(1000, Math.ceil(input.maxResponseLength / 3))),
+            temperature: 0.4,
           },
-          store: false,
-        }),
-        input.timeoutMs
-      );
+        });
 
-      const text = (interaction.output_text || "").trim();
+      const text = (interaction.text || "").trim();
       if (!text) {
         return {
           ok: false,
@@ -188,6 +171,15 @@ class GeminiFreeAdapter implements AiProviderAdapter {
       };
     } catch (err) {
       const classified = classifyProviderError(err);
+      console.error("[AI Provider] request failed", {
+        provider: this.id,
+        model,
+        status: classified.status,
+        error: redactProviderCredential(
+          err instanceof Error ? err.message.slice(0, 240) : "Unknown provider error",
+          apiKey
+        ),
+      });
       return {
         ok: false,
         status: classified.status,
@@ -195,6 +187,8 @@ class GeminiFreeAdapter implements AiProviderAdapter {
         modelId: model,
         errorMessage: classified.message,
       };
+    } finally {
+      clearTimeout(timer);
     }
   }
 }
@@ -227,7 +221,9 @@ class OpenAiCompatibleFreeAdapter implements AiProviderAdapter {
 
   async generate(input: ProviderGenerateInput): Promise<ProviderGenerateResult> {
     const apiKey = this.getApiKey();
-    const model = (input.modelId || "").trim() || this.defaultModel;
+    const model = this.id === input.provider && (input.modelId || "").trim()
+      ? input.modelId.trim()
+      : this.defaultModel;
 
     if (!apiKey) {
       return {
@@ -284,9 +280,16 @@ class OpenAiCompatibleFreeAdapter implements AiProviderAdapter {
       }
 
       if (!response.ok) {
+        const providerError = await response.text().catch(() => "");
+        console.error("[AI Provider] request failed", {
+          provider: this.id,
+          model,
+          status: response.status,
+          error: redactProviderCredential(providerError.slice(0, 240), apiKey),
+        });
         return {
           ok: false,
-          status: response.status === 401 || response.status === 403 ? "unconfigured" : "unavailable",
+          status: response.status === 401 || response.status === 403 ? "unconfigured" : response.status === 429 ? "quota_exceeded" : "unavailable",
           provider: this.id,
           modelId: model,
           errorMessage: `Provider responded with status ${response.status}`,
@@ -335,12 +338,12 @@ const ADAPTERS: Record<AiProviderId, AiProviderAdapter> = {
   groq: new OpenAiCompatibleFreeAdapter(
     "groq",
     "https://api.groq.com/openai/v1/chat/completions",
-    "llama-3.1-8b-instant"
+    "openai/gpt-oss-20b"
   ),
   openrouter: new OpenAiCompatibleFreeAdapter(
     "openrouter",
     "https://openrouter.ai/api/v1/chat/completions",
-    "meta-llama/llama-3.2-3b-instruct:free"
+    "openrouter/free"
   ),
 };
 
@@ -352,18 +355,74 @@ export function getProviderStatusMap(): Record<AiProviderId, { configured: boole
     },
     groq: {
       configured: ADAPTERS.groq.isConfigured(),
-      defaultModel: "llama-3.1-8b-instant",
+      defaultModel: "openai/gpt-oss-20b",
     },
     openrouter: {
       configured: ADAPTERS.openrouter.isConfigured(),
-      defaultModel: "meta-llama/llama-3.2-3b-instruct:free",
+      defaultModel: "openrouter/free",
     },
   };
 }
 
 export async function generateReplyWithAdapter(
-  input: ProviderGenerateInput
+  input: ProviderGenerateInput,
+  adapters: Record<AiProviderId, AiProviderAdapter> = ADAPTERS
 ): Promise<ProviderGenerateResult> {
-  const adapter = ADAPTERS[input.provider] || ADAPTERS.gemini;
-  return adapter.generate(input);
+  const order: AiProviderId[] = ["groq", "openrouter", "gemini"];
+  const failures: ProviderGenerateResult[] = [];
+  const totalBudgetMs = Math.min(input.timeoutMs, 25000);
+  const startedAt = Date.now();
+
+  for (const provider of order) {
+    const adapter = adapters[provider];
+    if (!adapter.isConfigured()) {
+      failures.push({
+        ok: false,
+        status: "unconfigured",
+        provider,
+        modelId: provider === "gemini" ? FREE_GEMINI_DEFAULT_MODEL : provider === "groq" ? "openai/gpt-oss-20b" : "openrouter/free",
+        errorMessage: "Provider is not configured",
+      });
+      continue;
+    }
+
+    const remainingMs = totalBudgetMs - (Date.now() - startedAt);
+    if (remainingMs <= 0) {
+      failures.push({
+        ok: false,
+        status: "timeout",
+        provider,
+        modelId: provider === "gemini" ? FREE_GEMINI_DEFAULT_MODEL : provider === "groq" ? "openai/gpt-oss-20b" : "openrouter/free",
+        errorMessage: "AI provider time budget exhausted",
+      });
+      break;
+    }
+    const providersLeft = order.length - failures.length;
+    const result = await adapter.generate({
+      ...input,
+      timeoutMs: Math.max(1, Math.min(remainingMs, Math.floor(remainingMs / providersLeft))),
+    });
+    if (result.ok) return result;
+    failures.push(result);
+    console.warn("[AI Provider] falling back", { failedProvider: provider, status: result.status });
+  }
+
+  const status: AiProviderCallStatus = failures.every((failure) => failure.status === "unconfigured")
+    ? "unconfigured"
+    : failures.every((failure) => failure.status === "quota_exceeded" || failure.status === "unconfigured")
+      ? "quota_exceeded"
+      : failures.some((failure) => failure.status === "timeout")
+        ? "timeout"
+        : "unavailable";
+  console.error("[AI Provider] all configured providers failed", {
+    providers: failures.map(({ provider, status: failureStatus }) => ({ provider, status: failureStatus })),
+  });
+  return {
+    ok: false,
+    status,
+    provider: failures.find((failure) => failure.status !== "unconfigured")?.provider || "gemini",
+    modelId: failures[0]?.modelId || FREE_GEMINI_DEFAULT_MODEL,
+    errorMessage: "All AI providers failed",
+  };
 }
+

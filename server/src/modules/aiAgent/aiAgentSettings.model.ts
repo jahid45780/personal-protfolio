@@ -46,7 +46,7 @@ const aiAgentSettingsSchema = new Schema(
       enum: ["gemini", "groq", "openrouter"],
       default: "gemini",
     },
-    modelId: { type: String, default: "gemini-4-hydrogen" },
+    modelId: { type: String, default: "gemini-3.8-flash" },
     systemInstructions: {
       type: String,
       default:

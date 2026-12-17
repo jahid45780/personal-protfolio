@@ -22,8 +22,8 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().optional().default(""),
   GROQ_API_KEY: z.string().optional().default(""),
   OPENROUTER_API_KEY: z.string().optional().default(""),
-  AI_PROVIDER: z.enum(["gemini", "groq", "openrouter"]).default("gemini"),
-  AI_MODEL: z.string().optional().default("gemini-4-hydrogen"),
+  AI_PROVIDER: z.enum(["gemini", "groq", "openrouter"]).default("groq"),
+  AI_MODEL: z.string().optional().default("openai/gpt-oss-20b"),
   AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(3000).max(45000).default(15000),
 });
 

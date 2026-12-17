@@ -144,7 +144,7 @@ cp .env.example .env
 | `JWT_EXPIRES_IN` | Optional | Token lifetime (default `7d`) |
 | `ADMIN_SETUP_CODE` | Optional | Extra verification code required on `/admin/login` first-run setup |
 | `AI_PROVIDER` | Optional | `gemini`, `groq`, or `openrouter` (default `gemini`) |
-| `AI_MODEL` | Optional | Provider model ID (default `gemini-4-hydrogen`) |
+| `AI_MODEL` | Optional | Preferred Gemini model ID (default `gemini-3.8-flash`); Groq and OpenRouter use their own configured fallback models |
 | `AI_REQUEST_TIMEOUT_MS` | Optional | Upstream LLM timeout in ms (default `15000`, range `3000–45000`) |
 | `GEMINI_API_KEY` | AI Optional | Server-side Google Gemini API key |
 | `GROQ_API_KEY` | AI Optional | Server-side Groq API key |

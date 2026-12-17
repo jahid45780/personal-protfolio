@@ -19,7 +19,7 @@ const aiConversationSchema = new Schema(
     summary: { type: String, default: "" },
     messageCount: { type: Number, default: 0 },
     provider: { type: String, default: "gemini" },
-    modelId: { type: String, default: "gemini-4-hydrogen" },
+    modelId: { type: String, default: "gemini-3.8-flash" },
     messages: { type: [aiConversationMessageSchema], default: [] },
     expiresAt: { type: Date, index: true },
   },

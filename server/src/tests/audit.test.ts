@@ -4,6 +4,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { after, before, describe, it } from "node:test";
 
 const REPO_ROOT = process.cwd();
@@ -419,15 +420,82 @@ describe("New_prodfolio-web Security, API, and Architecture Audit Suite", () => 
     assert.match(redacted, /Bearer \[REDACTED_TOKEN\]/);
   });
 
+  it("tries Groq before OpenRouter and keeps all provider attempts within the request budget", async () => {
+    const { generateReplyWithAdapter } = await import(
+      "../modules/aiAgent/aiProvider.adapter.js"
+    );
+    const order: string[] = [];
+    const allocatedTimeouts: number[] = [];
+    const makeAdapter = (
+      id: "groq" | "openrouter" | "gemini",
+      succeeds: boolean,
+      delayForTimeout = false
+    ) => ({
+      id,
+      isConfigured: () => true,
+      generate: async (input: {
+        timeoutMs: number;
+      }) => {
+        order.push(id);
+        allocatedTimeouts.push(input.timeoutMs);
+        if (delayForTimeout) {
+          await new Promise((resolve) => setTimeout(resolve, input.timeoutMs));
+        }
+        return {
+          ok: succeeds,
+          status: succeeds ? "ok" as const : "unavailable" as const,
+          text: succeeds ? `${id} response` : undefined,
+          provider: id,
+          modelId: `${id}-test-model`,
+        };
+      },
+    });
+    const input = {
+      provider: "gemini" as const,
+      modelId: "gemini-test-model",
+      systemInstruction: "Use verified portfolio information.",
+      conversationTurns: [],
+      userMessage: "Who is MD Jahid Hossain?",
+      timeoutMs: 9000,
+      maxResponseLength: 300,
+    };
+
+    const fallbackResult = await generateReplyWithAdapter(input, {
+      groq: makeAdapter("groq", false),
+      openrouter: makeAdapter("openrouter", true),
+      gemini: makeAdapter("gemini", true),
+    });
+    assert.equal(fallbackResult.ok, true);
+    assert.equal(fallbackResult.provider, "openrouter");
+    assert.deepEqual(order, ["groq", "openrouter"]);
+
+    order.length = 0;
+    allocatedTimeouts.length = 0;
+    const boundedInput = { ...input, timeoutMs: 600 };
+    const startedAt = Date.now();
+    const exhaustedResult = await generateReplyWithAdapter(boundedInput, {
+      groq: makeAdapter("groq", false, true),
+      openrouter: makeAdapter("openrouter", false, true),
+      gemini: makeAdapter("gemini", false, true),
+    });
+    const elapsedMs = Date.now() - startedAt;
+
+    assert.equal(exhaustedResult.ok, false);
+    assert.deepEqual(order, ["groq", "openrouter", "gemini"]);
+    assert.ok(allocatedTimeouts.every((timeout) => timeout > 0));
+    assert.ok(allocatedTimeouts.reduce((total, timeout) => total + timeout, 0) <= boundedInput.timeoutMs);
+    assert.ok(elapsedMs < 1500);
+  });
+
   it("validates createAdmin CLI bootstrap script in an isolated store", () => {
     const cliDir = fs.mkdtempSync(path.join(os.tmpdir(), "prodfolio-cli-"));
     try {
-      const tsxBin = path.join(REPO_ROOT, "node_modules/.bin/tsx");
+      const tsxCli = path.join(REPO_ROOT, "node_modules/tsx/dist/cli.mjs");
       const scriptPath = path.join(REPO_ROOT, "server/src/scripts/createAdmin.ts");
 
       const output = execFileSync(
-        tsxBin,
-        [
+        process.execPath,
+        [tsxCli,
           scriptPath,
           "--name",
           "CLI Admin",
@@ -460,8 +528,8 @@ describe("New_prodfolio-web Security, API, and Architecture Audit Suite", () => 
       // Running a second time without --allow-additional must fail cleanly
       assert.throws(() => {
         execFileSync(
-          tsxBin,
-          [scriptPath, "--name", "Second Admin", "--email", "second@example.com"],
+          process.execPath,
+          [tsxCli, scriptPath, "--name", "Second Admin", "--email", "second@example.com"],
           {
             cwd: cliDir,
             env: {
@@ -500,7 +568,7 @@ describe("New_prodfolio-web Security, API, and Architecture Audit Suite", () => 
 
     // Verify Vercel serverless entrypoint api/index.ts serves requests cleanly
     const handlerPath = path.join(REPO_ROOT, "api/index.ts");
-    const { default: vercelHandler } = await import(handlerPath);
+    const { default: vercelHandler } = await import(pathToFileURL(handlerPath).href);
     const serverlessHttp = http.createServer((req, res) => {
       void vercelHandler(req, res);
     });

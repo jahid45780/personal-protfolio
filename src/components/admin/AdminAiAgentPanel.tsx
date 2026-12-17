@@ -135,7 +135,7 @@ const DEFAULT_SETTINGS: AdminAiSettings = {
     "How can I contact or hire him?",
   ],
   provider: "gemini",
-  modelId: "gemini-4-hydrogen",
+  modelId: "gemini-3.8-flash",
   systemInstructions:
     "Represent MD Jahid Hossain professionally. Answer questions about his personal profile, education, technical skills, development expertise, portfolio projects, and professional interests using only verified information. Do not invent facts or provide information about unrelated companies or businesses.",
   maxResponseLength: 750,
@@ -151,16 +151,15 @@ const DEFAULT_SETTINGS: AdminAiSettings = {
 
 const MODEL_PRESETS: Record<AiProviderId, Array<{ id: string; label: string }>> = {
   gemini: [
-    { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen (Free-Tier Recommended)" },
+    { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Recommended)" },
     { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite (Lightweight)" },
   ],
   groq: [
-    { id: "llama-3.1-8b-instant", label: "Llama 3.1 8B Instant (Free Tier)" },
-    { id: "gemma2-9b-it", label: "Gemma 2 9B IT (Free Tier)" },
+    { id: "openai/gpt-oss-20b", label: "GPT OSS 20B" },
+    { id: "openai/gpt-oss-120b", label: "GPT OSS 120B" },
   ],
   openrouter: [
-    { id: "meta-llama/llama-3.2-3b-instruct:free", label: "Llama 3.2 3B Instruct (Free)" },
-    { id: "google/gemma-2-9b-it:free", label: "Gemma 2 9B (Free)" },
+    { id: "openrouter/free", label: "OpenRouter Free Model Router" },
   ],
 };
 

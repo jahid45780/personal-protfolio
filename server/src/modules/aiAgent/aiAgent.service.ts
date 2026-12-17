@@ -54,8 +54,8 @@ export const DEFAULT_AI_AGENT_SETTINGS: AiAgentSettingsConfig = {
     "What development services does he offer?",
     "How can I contact or hire him?",
   ],
-  provider: env.AI_PROVIDER || "gemini",
-  modelId: env.AI_MODEL || "gemini-4-hydrogen",
+  provider: env.AI_PROVIDER || "groq",
+  modelId: env.AI_MODEL || "openai/gpt-oss-20b",
   systemInstructions:
     "Represent MD Jahid Hossain professionally. Answer questions about his personal profile, education, technical skills, development expertise, portfolio projects, and professional interests using only verified information. Do not invent facts or provide information about unrelated companies or businesses.",
   maxResponseLength: 750,

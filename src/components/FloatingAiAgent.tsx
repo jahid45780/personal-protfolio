@@ -199,6 +199,7 @@ export default function FloatingAiAgent() {
 
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const sendingRef = useRef(false);
 
   // Sync welcome message once config loads if chat is empty
   useEffect(() => {
@@ -293,8 +294,9 @@ export default function FloatingAiAgent() {
 
   const sendMessage = async (rawText?: string) => {
     const text = (rawText ?? inputValue).trim();
-    if (!text || isSending) return;
+    if (!text || sendingRef.current) return;
 
+    sendingRef.current = true;
     setErrorBanner(null);
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -351,8 +353,8 @@ export default function FloatingAiAgent() {
       }
     } catch (err) {
       const msg =
-        err instanceof ApiClientError
-          ? err.message
+        err instanceof ApiClientError && err.statusCode === 429
+          ? "Jahid AI is receiving too many messages. Please wait a moment and try again."
           : "Could not reach Jahid AI right now. Please try again shortly.";
       setErrorBanner(msg);
       setMessages((prev) => [
@@ -366,6 +368,7 @@ export default function FloatingAiAgent() {
         },
       ]);
     } finally {
+      sendingRef.current = false;
       setIsSending(false);
     }
   };
@@ -633,6 +636,15 @@ export default function FloatingAiAgent() {
                       <span className="mt-1 px-1 text-[10px] text-slate-400 dark:text-slate-500 tabular-nums">
                         {formatTime(msg.timestamp)}
                       </span>
+                      {msg.id.startsWith("err-") && !isSending && (
+                        <button
+                          type="button"
+                          onClick={() => void sendMessage([...messages.slice(0, messages.indexOf(msg))].reverse().find((item) => item.role === "user")?.content)}
+                          className="mt-1 px-1 text-xs font-medium text-indigo-600 dark:text-sky-400 hover:underline"
+                        >
+                          Retry
+                        </button>
+                      )}
                     </div>
 
                     {isUser && (
