@@ -20,11 +20,12 @@ declare global {
 
 export async function protect(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+  const cookieToken = req.headers.cookie?.split(";").map((part) => part.trim()).find((part) => part.startsWith("admin_session="))?.slice("admin_session=".length);
+  if ((!authHeader || !authHeader.startsWith("Bearer ")) && !cookieToken) {
     return next(new ApiError(401, "Authentication required. Please sign in."));
   }
 
-  const token = authHeader.slice(7).trim();
+  const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : decodeURIComponent(cookieToken || "");
   if (!token) {
     return next(new ApiError(401, "Invalid authentication token."));
   }

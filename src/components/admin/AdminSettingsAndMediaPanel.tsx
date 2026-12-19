@@ -919,6 +919,7 @@ export function AdminSocialAndResumePanel({ onNotify, onDataChanged }: Props) {
     icon: "Globe",
   });
   const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [uploadingFormat, setUploadingFormat] = useState("");
 
   const load = async () => {
     const [sRes, rRes] = await Promise.all([
@@ -961,17 +962,20 @@ export function AdminSocialAndResumePanel({ onNotify, onDataChanged }: Props) {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingPdf(true);
+    setUploadingFormat(file.name.toLowerCase().endsWith(".pdf") ? "PDF" : "Word document");
     try {
       const fd = new FormData();
       fd.append("resume", file);
       const res = await api.upload<ResumeItem>("/resume/upload", fd);
       setResume(res.data);
-      onNotify("success", "Resume PDF uploaded");
+      onNotify("success", `${file.name} uploaded`);
       await onDataChanged();
     } catch (err) {
       onNotify("error", err instanceof Error ? err.message : "PDF upload failed");
     } finally {
       setUploadingPdf(false);
+      setUploadingFormat("");
+      e.target.value = "";
     }
   };
 
@@ -983,6 +987,7 @@ export function AdminSocialAndResumePanel({ onNotify, onDataChanged }: Props) {
         title: resume.title,
         fileUrl: resume.fileUrl,
         isVisible: resume.isVisible,
+        downloadPreference: resume.downloadPreference || "pdf",
       });
       setResume(res.data);
       onNotify("success", "Resume settings updated");
@@ -1001,13 +1006,13 @@ export function AdminSocialAndResumePanel({ onNotify, onDataChanged }: Props) {
           className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-6 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-bold">Resume PDF Management</h2>
+            <div><h2 className="font-display text-lg font-bold">Resume &amp; CV Management</h2><p className="mt-1 text-sm text-slate-500">Upload public download formats and choose the visitor experience.</p></div>
             <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white cursor-pointer">
               <Upload className="w-3.5 h-3.5" />
-              <span>{uploadingPdf ? "Uploading PDF..." : "Upload Replacement PDF"}</span>
+              <span>{uploadingPdf ? `Uploading ${uploadingFormat}...` : "Upload PDF / DOCX / DOC"}</span>
               <input
                 type="file"
-                accept="application/pdf"
+                accept=".pdf,.docx,.doc,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
                 onChange={handleUploadResume}
                 className="hidden"
               />
@@ -1026,6 +1031,22 @@ export function AdminSocialAndResumePanel({ onNotify, onDataChanged }: Props) {
               placeholder="Resume File URL"
               className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm"
             />
+          </div>
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+            <label className="block text-sm font-semibold">Visitor download format</label>
+            <select value={resume.downloadPreference || "pdf"} onChange={(e) => setResume({ ...resume, downloadPreference: e.target.value as "pdf" | "docx" | "both" })} className="w-full rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm">
+              <option value="pdf">PDF only</option><option value="docx">DOCX only</option><option value="both">PDF + DOCX (visitor choice)</option>
+            </select>
+            {(["pdf", "docx"] as const).map((format) => {
+              const file = resume[format];
+              return <div key={format} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 dark:bg-slate-950/70 p-3 text-sm">
+                <span><strong>{format.toUpperCase()}:</strong> {file?.fileName || "Not uploaded"}{file?.fileSize ? ` · ${(file.fileSize / 1024 / 1024).toFixed(2)} MB` : ""}</span>
+                {file?.url && <span className="flex gap-3"><a className="text-indigo-600 underline" href={file.url} target="_blank" rel="noreferrer">Preview</a><button type="button" className="text-red-600" onClick={async () => { try { const result = await api.delete<ResumeItem>(`/resume/format/${format}`); setResume(result.data); onNotify("success", `${format.toUpperCase()} removed`); await onDataChanged(); } catch (error) { onNotify("error", error instanceof Error ? error.message : "Delete failed"); } }}>Delete</button></span>}
+              </div>;
+            })}
+            {resume.downloadPreference === "pdf" && !resume.pdf && !resume.fileUrl && <p className="text-sm text-amber-600">Upload a PDF before saving PDF only.</p>}
+            {resume.downloadPreference === "docx" && !resume.docx && <p className="text-sm text-amber-600">Upload a Word document before saving DOCX only.</p>}
+            {resume.downloadPreference === "both" && (!resume.pdf && !resume.fileUrl || !resume.docx) && <p className="text-sm text-amber-600">Upload both a PDF and DOCX before saving both formats.</p>}
           </div>
           <div className="flex items-center justify-between">
             <label className="inline-flex items-center gap-2 text-sm">

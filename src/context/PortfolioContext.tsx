@@ -166,6 +166,9 @@ export interface ResumeItem {
   fileUrl: string;
   fileName: string;
   isVisible: boolean;
+  downloadPreference?: "pdf" | "docx" | "both";
+  pdf?: { url: string; fileName: string; fileSize: number; uploadedAt: string; publicId?: string } | null;
+  docx?: { url: string; fileName: string; fileSize: number; uploadedAt: string; publicId?: string } | null;
 }
 
 export interface NavDropdownItem {

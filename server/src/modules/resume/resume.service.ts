@@ -24,3 +24,10 @@ export async function updateResume(payload: Record<string, unknown>, actorEmail?
   await recordActivity("Updated Resume", "Resume", actorEmail, String(payload.fileName || current.fileName));
   return updated;
 }
+
+export async function deleteResumeFormat(format: "pdf" | "docx", actorEmail?: string) {
+  const current = await getActiveResume();
+  const updated = await resumeRepo.updateById(String(current._id), { [format]: null } as Record<string, unknown>);
+  await recordActivity("Deleted Resume Format", "Resume", actorEmail, format.toUpperCase());
+  return updated;
+}

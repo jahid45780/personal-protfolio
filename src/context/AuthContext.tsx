@@ -37,11 +37,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshSetupStatus = useCallback(async () => {
     try {
-      const res = await api.get<{ needsSetup: boolean; requiresSetupCode: boolean }>(
-        "/auth/setup-status"
-      );
+      const [res, profile] = await Promise.all([
+        api.get<{ needsSetup: boolean; requiresSetupCode: boolean }>("/auth/setup-status"),
+        api.get<AdminUser>("/auth/me").catch(() => null),
+      ]);
       setNeedsSetup(res.data.needsSetup);
       setRequiresSetupCode(res.data.requiresSetupCode);
+      if (profile?.data) setAdmin(profile.data);
     } catch {
       // Ignore network hiccup during check
     } finally {

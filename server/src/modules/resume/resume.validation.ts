@@ -10,4 +10,5 @@ export const updateResumeSchema = z.object({
     .optional(),
   fileName: z.string().trim().max(120).optional(),
   isVisible: z.boolean().optional(),
+  downloadPreference: z.enum(["pdf", "docx", "both"]).optional(),
 });

@@ -7,6 +7,9 @@ const resumeSchema = new Schema(
     fileName: { type: String, default: "Resume.pdf" },
     isVisible: { type: Boolean, default: true },
     isActive: { type: Boolean, default: true, index: true },
+    pdf: { type: Schema.Types.Mixed, default: null },
+    docx: { type: Schema.Types.Mixed, default: null },
+    downloadPreference: { type: String, enum: ["pdf", "docx", "both"], default: "pdf" },
   },
   { timestamps: true }
 );

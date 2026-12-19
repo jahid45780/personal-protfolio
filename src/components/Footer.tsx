@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Github, Linkedin, Facebook, Mail, Globe, ArrowUpRight, Lock, Shield, Building2 } from "lucide-react";
 import { usePortfolio } from "@/context/PortfolioContext";
 import { useNavigationMode } from "@/lib/useNavigationMode";
 import { trackResumeDownload } from "@/lib/tracking";
+import { downloadResumeFile, type ResumeFormat } from "@/lib/resumeDownload";
 
 function resolveSocialIcon(iconName: string) {
   switch (iconName) {
@@ -22,6 +24,23 @@ function resolveSocialIcon(iconName: string) {
 export default function Footer() {
   const { settings, navbar, socialLinks, resume, integrations, openConsentModal } = usePortfolio();
   const { showBottomNav } = useNavigationMode();
+  const [resumeChoiceOpen, setResumeChoiceOpen] = useState(false);
+  const [resumeDownloadError, setResumeDownloadError] = useState("");
+  const [resumeDownloading, setResumeDownloading] = useState(false);
+
+  const downloadResume = async (format: ResumeFormat) => {
+    if (resumeDownloading) return;
+    setResumeDownloading(true);
+    setResumeDownloadError("");
+    trackResumeDownload(`MD-Jahid-Hossain-Resume.${format}`);
+    try {
+      await downloadResumeFile(format);
+    } catch (error) {
+      setResumeDownloadError(error instanceof Error ? error.message : "Resume download failed. Please try again.");
+    } finally {
+      setResumeDownloading(false);
+    }
+  };
 
   const footerCfg = settings?.footer || {
     isVisible: true,
@@ -144,17 +163,35 @@ export default function Footer() {
                 );
               })}
             </div>
-            {resume?.isVisible && resume?.fileUrl && (
-              <a
-                href={resume.fileUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => trackResumeDownload(resume.fileName)}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 dark:text-sky-400 hover:underline pt-1"
-              >
-                <span>Download Resume PDF</span>
+            {resume?.isVisible && (resume?.fileUrl || resume?.pdf || resume?.docx) && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  disabled={resumeDownloading}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const preference = resume.downloadPreference || "pdf";
+                    if (preference === "both") {
+                      setResumeChoiceOpen((open) => !open);
+                      return;
+                    }
+                    void downloadResume(preference);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 dark:text-sky-400 hover:underline disabled:opacity-70"
+                >
+                <span>{resumeDownloading ? "Downloading…" : "Download Resume PDF"}</span>
                 <ArrowUpRight className="w-4 h-4" />
-              </a>
+                </button>
+                {resumeChoiceOpen && resume.downloadPreference === "both" && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Choose resume format">
+                    <button type="button" disabled={resumeDownloading} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setResumeChoiceOpen(false); void downloadResume("pdf"); }} className="rounded-md border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-medium text-indigo-600 dark:text-sky-400 hover:underline disabled:opacity-70">PDF</button>
+                    <button type="button" disabled={resumeDownloading} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setResumeChoiceOpen(false); void downloadResume("docx"); }} className="rounded-md border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-medium text-indigo-600 dark:text-sky-400 hover:underline disabled:opacity-70">DOCX</button>
+                    <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setResumeChoiceOpen(false); }} className="px-2 py-1 text-xs text-slate-500">Cancel</button>
+                  </div>
+                )}
+                {resumeDownloadError && <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{resumeDownloadError}</p>}
+              </div>
             )}
             {showCompanyInFooter && (
               <div className="pt-1 text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1">

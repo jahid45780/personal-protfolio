@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Prism from "prismjs";
 import "prismjs/components/prism-javascript";
@@ -14,6 +14,7 @@ import {
   Layers,
   EyeOff,
   MessageSquare,
+  LoaderCircle,
 } from "lucide-react";
 import PortfolioPage from "./PortfolioPage";
 import SparklesText from "./ui/sparkles-text";
@@ -23,6 +24,7 @@ import ServicesSection from "./ServicesSection";
 import TestimonialsSection from "./TestimonialsSection";
 import { usePortfolio } from "@/context/PortfolioContext";
 import { trackCtaClick, trackProjectView, trackResumeDownload } from "@/lib/tracking";
+import { downloadResumeFile } from "@/lib/resumeDownload";
 
 const DEFAULT_WORDS = [
   "Full Stack Developer",
@@ -65,9 +67,9 @@ function getSectionVisibilityClass(cfg) {
   return "block";
 }
 
-function renderActionButton(label, url, variant, resumeFileName) {
+function renderActionButton(label, url, variant, resumeFileName, downloadPreference = "pdf", onChooseFormat, onDownload, isDownloading = false, isResumeAction = false) {
   const isExternal = /^https?:\/\//i.test(url) || url.startsWith("mailto:");
-  const isPdf = /\.pdf($|\?)/i.test(url);
+  const isPdf = isResumeAction || /\.pdf($|\?)/i.test(url) || url.includes("/resume/download");
 
   const classes =
     variant === "primary"
@@ -77,21 +79,20 @@ function renderActionButton(label, url, variant, resumeFileName) {
   const Icon = variant === "primary" ? ArrowRight : MessageSquare;
 
   if (isPdf) {
+    if (downloadPreference === "both") {
+      return <button type="button" disabled={isDownloading} className={`${classes} disabled:opacity-70`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onChooseFormat?.(); }}><span>{isDownloading ? "Downloading…" : label}</span>{isDownloading ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Icon className="w-4 h-4" />}</button>;
+    }
     return (
-      <a
-        href={url}
-        download={resumeFileName || "F_Resume_MD Jahid.pdf"}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={() => {
+      <button type="button" disabled={isDownloading} onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
           trackCtaClick(label, url);
           trackResumeDownload(resumeFileName || "F_Resume_MD Jahid.pdf");
-        }}
-        className={classes}
-      >
+          onDownload?.(downloadPreference);
+        }} className={`${classes} disabled:opacity-70`}>
         <span>{label}</span>
-        <Icon className="w-4 h-4" />
-      </a>
+        {isDownloading ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Icon className="w-4 h-4" />}
+      </button>
     );
   }
 
@@ -123,6 +124,9 @@ function renderActionButton(label, url, variant, resumeFileName) {
 }
 
 export default function Hero() {
+  const [resumeChoiceOpen, setResumeChoiceOpen] = useState(false);
+  const [resumeDownloading, setResumeDownloading] = useState(false);
+  const [resumeDownloadError, setResumeDownloadError] = useState("");
   const {
     settings,
     resume,
@@ -162,9 +166,24 @@ export default function Hero() {
     : projects.slice(0, 3);
 
   const primaryLabel = hero?.primaryCtaLabel || "Explore My Work";
-  const primaryUrl = hero?.primaryCtaUrl || "/projects";
+  const configuredPrimaryUrl = hero?.primaryCtaUrl || "/projects";
+  const isResumeCta = /resume|cv/i.test(primaryLabel) || /resume|\.pdf|\.docx?/i.test(configuredPrimaryUrl);
+  const primaryUrl = isResumeCta && resume?.isVisible !== false ? "/api/v1/resume/download" : configuredPrimaryUrl;
   const secondaryLabel = hero?.secondaryCtaLabel || "Let's Discuss a Project";
   const secondaryUrl = hero?.secondaryCtaUrl || "/contact";
+
+  async function downloadResume(format) {
+    if (resumeDownloading) return;
+    setResumeDownloading(true);
+    setResumeDownloadError("");
+    try {
+      await downloadResumeFile(format);
+    } catch (error) {
+      setResumeDownloadError(error instanceof Error ? error.message : "Resume download failed. Please try again.");
+    } finally {
+      setResumeDownloading(false);
+    }
+  }
 
   return (
     <main className="relative z-10 pt-20 sm:pt-24 text-slate-900 dark:text-slate-100">
@@ -277,9 +296,10 @@ export default function Hero() {
 
             {/* Primary & Secondary CTAs */}
             <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 pt-2">
-              {renderActionButton(primaryLabel, primaryUrl, "primary", resume?.fileName)}
+              {renderActionButton(primaryLabel, primaryUrl, "primary", "MD-Jahid-Hossain-Resume.pdf", resume?.downloadPreference || "pdf", () => setResumeChoiceOpen(true), downloadResume, resumeDownloading, isResumeCta)}
               {renderActionButton(secondaryLabel, secondaryUrl, "secondary", resume?.fileName)}
             </div>
+            {resumeDownloadError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{resumeDownloadError}</p>}
           </motion.div>
 
           {/* Right Column - Unobstructed 3D Focal Stage or developer.js Code Window */}
@@ -354,6 +374,19 @@ export default function Hero() {
           </motion.div>
         </div>
       </section>
+
+      {resumeChoiceOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 p-4" role="dialog" aria-modal="true" aria-label="Choose resume format" onClick={(event) => { event.preventDefault(); setResumeChoiceOpen(false); }}>
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-2xl" onClick={(event) => { event.preventDefault(); event.stopPropagation(); }}>
+            <h2 className="font-display text-lg font-bold">Choose a resume format</h2>
+            <p className="mt-1 text-sm text-slate-500">Download the version that works best for you.</p>
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <button type="button" disabled={resumeDownloading} onClick={() => { setResumeChoiceOpen(false); trackResumeDownload("MD-Jahid-Hossain-Resume.pdf"); downloadResume("pdf"); }} className="rounded-xl bg-indigo-600 px-4 py-3 text-center text-sm font-semibold text-white disabled:opacity-70">{resumeDownloading ? "Downloading…" : "PDF"}</button>
+              <button type="button" disabled={resumeDownloading} onClick={() => { setResumeChoiceOpen(false); trackResumeDownload("MD-Jahid-Hossain-Resume.docx"); downloadResume("docx"); }} className="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-3 text-center text-sm font-semibold disabled:opacity-70">{resumeDownloading ? "Downloading…" : "DOCX"}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* About Section & 3D Profile Showcase */}
       <div className={getSectionVisibilityClass(sections?.about)}>

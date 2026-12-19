@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, Briefcase, Building2, Check, Code2, ExternalLink, FileDown } from "lucide-react";
 import ProfileShowcase3D from "./ProfileShowcase3D";
@@ -5,6 +6,7 @@ import AboutBackground from "./AboutBackground";
 import AnimatedStatCard from "./AnimatedStatCard";
 import { usePortfolio } from "@/context/PortfolioContext";
 import { trackResumeDownload } from "@/lib/tracking";
+import { downloadResumeFile } from "@/lib/resumeDownload";
 
 const DEFAULT_STATS = [
   { label: "Projects Shipped", value: "13+" },
@@ -33,6 +35,9 @@ const DEFAULT_BUSINESS_EXPERTISE = [
 
 const AboutMe = () => {
   const { settings, resume } = usePortfolio();
+  const [resumeDownloading, setResumeDownloading] = useState(false);
+  const [resumeDownloadError, setResumeDownloadError] = useState("");
+  const [resumeChoiceOpen, setResumeChoiceOpen] = useState(false);
   const prefersReducedMotion = useReducedMotion();
 
   const about = settings?.about;
@@ -51,10 +56,19 @@ const AboutMe = () => {
       ? about.businessExpertise
       : DEFAULT_BUSINESS_EXPERTISE;
 
-  const resumeUrl =
-    resume?.isVisible && resume?.fileUrl
-      ? resume.fileUrl
-      : "/F_Resume_MD Jahid.pdf";
+  const downloadPreference = resume?.downloadPreference || "pdf";
+  const downloadResume = async (format) => {
+    if (resumeDownloading) return;
+    setResumeDownloading(true);
+    setResumeDownloadError("");
+    try {
+      await downloadResumeFile(format);
+    } catch (error) {
+      setResumeDownloadError(error instanceof Error ? error.message : "Resume download failed. Please try again.");
+    } finally {
+      setResumeDownloading(false);
+    }
+  };
 
   const showCompanyInAbout =
     (company?.enabled ?? true) && (company?.showInAbout ?? true);
@@ -161,25 +175,36 @@ const AboutMe = () => {
             {/* Modern Download Resume Button */}
             {(resume?.isVisible ?? true) && (
               <div className="pt-1">
-                <motion.a
-                  href={resumeUrl}
-                  download={resume?.fileName || "F_Resume_MD Jahid.pdf"}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() =>
-                    trackResumeDownload(
-                      resume?.fileName || "F_Resume_MD Jahid.pdf"
-                    )
-                  }
+                <motion.button
+                  type="button"
+                  disabled={resumeDownloading}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (downloadPreference === "both") {
+                      setResumeChoiceOpen(true);
+                      return;
+                    }
+                    trackResumeDownload(`MD-Jahid-Hossain-Resume.${downloadPreference}`);
+                    downloadResume(downloadPreference);
+                  }}
                   whileHover={shouldAnimate ? { y: -2, scale: 1.015 } : undefined}
                   whileTap={shouldAnimate ? { scale: 0.985 } : undefined}
                   transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                   className="group relative w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-500 hover:from-indigo-500 hover:via-violet-500 hover:to-sky-400 shadow-lg shadow-indigo-500/20 hover:shadow-xl hover:shadow-indigo-500/30 transition-all duration-200 whitespace-nowrap"
                 >
                   <FileDown className="w-4 h-4 transition-transform duration-200 group-hover:translate-y-0.5" />
-                  <span>{about?.cvLabel || "Download Resume PDF"}</span>
+                  <span>{resumeDownloading ? "Downloading…" : about?.cvLabel || "Download Resume"}</span>
                   <ArrowUpRight className="w-4 h-4 opacity-80 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </motion.a>
+                </motion.button>
+                {resumeChoiceOpen && downloadPreference === "both" && (
+                  <div className="mt-3 flex gap-3" role="group" aria-label="Choose resume format">
+                    <button type="button" disabled={resumeDownloading} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setResumeChoiceOpen(false); trackResumeDownload("MD-Jahid-Hossain-Resume.pdf"); downloadResume("pdf"); }} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-70">PDF</button>
+                    <button type="button" disabled={resumeDownloading} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setResumeChoiceOpen(false); trackResumeDownload("MD-Jahid-Hossain-Resume.docx"); downloadResume("docx"); }} className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-semibold disabled:opacity-70">DOCX</button>
+                    <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setResumeChoiceOpen(false); }} className="rounded-lg px-3 py-2 text-sm">Cancel</button>
+                  </div>
+                )}
+                {resumeDownloadError && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{resumeDownloadError}</p>}
               </div>
             )}
           </motion.div>

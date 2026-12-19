@@ -56,3 +56,20 @@ export async function uploadToCloudinaryIfConfigured(
     publicId: data.public_id || "",
   };
 }
+
+export async function deleteFromCloudinary(publicId: string, resourceType: "raw" | "image" | "video"): Promise<void> {
+  if (!isCloudinaryConfigured()) throw new Error("Cloudinary is not configured; remote asset was retained.");
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signaturePayload = `public_id=${publicId}&timestamp=${timestamp}${env.CLOUDINARY_API_SECRET}`;
+  const signature = crypto.createHash("sha1").update(signaturePayload).digest("hex");
+  const form = new FormData();
+  form.append("public_id", publicId);
+  form.append("api_key", env.CLOUDINARY_API_KEY);
+  form.append("timestamp", String(timestamp));
+  form.append("signature", signature);
+  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(env.CLOUDINARY_CLOUD_NAME)}/${resourceType}/destroy`;
+  const response = await fetch(endpoint, { method: "POST", body: form });
+  if (!response.ok) throw new Error(`Cloudinary deletion failed (${response.status}).`);
+  const result = await response.json() as { result?: string };
+  if (result.result !== "ok" && result.result !== "not found") throw new Error("Cloudinary did not confirm asset deletion.");
+}

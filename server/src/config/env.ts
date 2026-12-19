@@ -38,9 +38,7 @@ const hasConfiguredJwtSecret = Boolean(
 );
 
 if (parsed.data.NODE_ENV === "production" && !hasConfiguredJwtSecret) {
-  console.warn(
-    "[Security] JWT_SECRET is missing or shorter than 16 characters in production. Using an ephemeral runtime secret; configure a persistent 32+ character JWT_SECRET."
-  );
+  throw new Error("JWT_SECRET must be configured as a persistent secret of at least 16 characters in production.");
 }
 
 const runtimeJwtSecret = hasConfiguredJwtSecret

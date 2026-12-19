@@ -99,13 +99,17 @@ export const uploadSubtitle = multer({
   },
 });
 
-export const uploadResumePdf = multer({
+export const uploadResume = multer({
   storage,
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    if (file.mimetype !== "application/pdf" || ext !== ".pdf") {
-      return cb(new ApiError(400, "Only PDF files up to 10MB are allowed for resumes."));
+    const allowed: Record<string, string[]> = {
+      ".pdf": ["application/pdf"],
+      ".docx": ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream"],
+    };
+    if (!allowed[ext] || !allowed[ext].includes(file.mimetype)) {
+      return cb(new ApiError(400, "Upload a PDF, DOCX, or DOC document up to 10MB."));
     }
     cb(null, true);
   },
@@ -144,7 +148,7 @@ function readHeaderBytes(filePath: string, length = 32): Buffer {
 
 export function validateUploadedFileSignature(
   file: Express.Multer.File,
-  kind: "image" | "video" | "subtitle" | "pdf"
+  kind: "image" | "video" | "subtitle" | "pdf" | "docx"
 ): void {
   if (!file?.path || !fs.existsSync(file.path)) {
     throw new ApiError(400, "Uploaded file could not be verified on disk.");
@@ -185,6 +189,17 @@ export function validateUploadedFileSignature(
     if (!isPdf) {
       safeUnlink(file.path);
       throw new ApiError(400, "Uploaded file is not a valid PDF document.");
+    }
+    return;
+  }
+
+  if (kind === "docx") {
+    const bytes = fs.readFileSync(file.path);
+    const hasZipLocalHeader = bytes.length > 30 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
+    const hasWordDocument = bytes.includes(Buffer.from("word/document.xml", "ascii"));
+    if (!hasZipLocalHeader || !hasWordDocument) {
+      safeUnlink(file.path);
+      throw new ApiError(400, "Uploaded file is not a valid DOCX document.");
     }
     return;
   }
