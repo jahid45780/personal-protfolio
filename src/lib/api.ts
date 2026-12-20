@@ -75,15 +75,33 @@ async function download(endpoint: string): Promise<{ blob: Blob; contentType: st
   if (memoryToken) headers.set("Authorization", `Bearer ${memoryToken}`);
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 20000);
-  let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method: "GET",
       headers,
       credentials: "include",
       signal: controller.signal,
     });
+    const contentType = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() || "";
+    if (response.redirected) {
+      throw new ApiClientError(response.status, "The resume service redirected the request. Please try again later.");
+    }
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      if (response.status === 401 && unauthorizedHandler && (memoryToken || endpoint === "/auth/me")) unauthorizedHandler();
+      const messages: Record<number, string> = {
+        401: "Your session has expired. Sign in again to download this resume.",
+        403: "You do not have permission to download this resume.",
+        404: "The requested resume file was not found.",
+        500: "The server could not prepare the resume. Please try again later.",
+        502: "Resume storage is temporarily unavailable. Please try again later.",
+        503: "Resume storage is temporarily unavailable. Please try again later.",
+      };
+      throw new ApiClientError(response.status, payload?.message || messages[response.status] || `Resume download failed (${response.status}).`);
+    }
+    return { blob: await response.blob(), contentType, contentDisposition: response.headers.get("Content-Disposition") || "" };
   } catch (error) {
+    if (error instanceof ApiClientError) throw error;
     if (error instanceof DOMException && error.name === "AbortError") {
       throw new ApiClientError(0, "Resume download timed out. Please try again.");
     }
@@ -91,24 +109,6 @@ async function download(endpoint: string): Promise<{ blob: Blob; contentType: st
   } finally {
     window.clearTimeout(timeout);
   }
-  const contentType = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() || "";
-  if (response.redirected) {
-    throw new ApiClientError(response.status, "The resume service redirected the request. Please try again later.");
-  }
-  if (!response.ok) {
-    const payload = await response.json().catch(() => null);
-    if (response.status === 401 && unauthorizedHandler && (memoryToken || endpoint === "/auth/me")) unauthorizedHandler();
-    const messages: Record<number, string> = {
-      401: "Your session has expired. Sign in again to download this resume.",
-      403: "You do not have permission to download this resume.",
-      404: "The requested resume file was not found.",
-      500: "The server could not prepare the resume. Please try again later.",
-      502: "Resume storage is temporarily unavailable. Please try again later.",
-      503: "Resume storage is temporarily unavailable. Please try again later.",
-    };
-    throw new ApiClientError(response.status, payload?.message || messages[response.status] || `Resume download failed (${response.status}).`);
-  }
-  return { blob: await response.blob(), contentType, contentDisposition: response.headers.get("Content-Disposition") || "" };
 }
 
 export const api = {

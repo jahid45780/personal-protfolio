@@ -93,13 +93,16 @@ export default function Footer() {
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-500 break-words">
               {settings?.contactLocation || "Dhaka, Bangladesh"} ·{" "}
-              <span className="break-all sm:break-normal">
+              <a
+                href={`mailto:${settings?.contactEmail || "mdjahidhossain22233@gmail.com"}`}
+                className="break-all sm:break-normal underline-offset-2 hover:underline"
+              >
                 {settings?.contactEmail || "mdjahidhossain22233@gmail.com"}
-              </span>
+              </a>
             </p>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-3 min-w-0">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               Navigation
             </h3>
@@ -142,7 +145,7 @@ export default function Footer() {
             </div>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-3 min-w-0">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               Connect
             </h3>
